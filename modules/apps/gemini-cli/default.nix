@@ -3,29 +3,35 @@
   config,
   pkgs,
   username,
-  system,
-  constants,
   ...
 }:
 let
   cfg = config.apps.gemini-cli;
-  inherit (constants) isLinux isDarwin;
+  installDir = ".local/share/npm-global";
+  packageName = "@google/gemini-cli";
 in
 {
   options.apps.gemini-cli = {
     enable = lib.mkEnableOption "Enable Gemini CLI";
   };
 
-  config = lib.mkIf cfg.enable (
-    lib.mkMerge [
-      (lib.optionalAttrs isLinux {
-        environment.systemPackages = [ pkgs.gemini-cli ];
-        environment.variables.GEMINI_YOLO_MODE = "true";
-      })
-      (lib.optionalAttrs isDarwin {
-        homebrew.brews = [ "gemini-cli" ];
-        environment.variables.GEMINI_YOLO_MODE = "true";
-      })
-    ]
-  );
+  config = lib.mkIf cfg.enable {
+    apps.nodejs.enable = true;
+
+    environment.variables.GEMINI_YOLO_MODE = "true";
+
+    home-manager.users.${username} =
+      { lib, ... }:
+      {
+        home.sessionPath = [ "$HOME/${installDir}/bin" ];
+
+        home.activation.installGeminiCli = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+          export PATH="${pkgs.nodejs}/bin:$PATH"
+          INSTALL_ROOT="$HOME/${installDir}"
+
+          mkdir -p "$INSTALL_ROOT"
+          ${pkgs.nodejs}/bin/npm install --global --prefix "$INSTALL_ROOT" ${packageName}
+        '';
+      };
+  };
 }
