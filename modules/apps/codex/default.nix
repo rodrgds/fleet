@@ -17,6 +17,7 @@ in
 
   config = lib.mkIf cfg.enable {
     apps.nodejs.enable = true;
+    environment.systemPackages = lib.optionals pkgs.stdenv.isLinux [ pkgs.bubblewrap ];
 
     home-manager.users.${username} =
       { lib, ... }:
