@@ -13,7 +13,7 @@
 let
   cfg = config.apps.antigravity;
   inherit (constants) homeDir;
-  agy = "${homeDir}/.local/bin/agy";
+  binDir = "${homeDir}/.local/bin";
   mcpConfig = "${homeDir}/.gemini/config/mcp_config.json";
   t3Settings = "${homeDir}/.t3/userdata/settings.json";
   managedMcpConfig = pkgs.writeText "antigravity-mcp-config.json" (
@@ -82,15 +82,25 @@ in
 
         # First install only; offline rebuilds retry on the next activation.
         home.activation.antigravityBootstrap = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
-          if [ ! -x ${lib.escapeShellArg agy} ]; then
-            ${lib.getExe pkgs.curl} -fsSL --connect-timeout 10 https://antigravity.google/cli/install.sh \
-              | PATH="${
+          if [ ! -x ${lib.escapeShellArg "${binDir}/agy"} ]; then
+            (
+              export PATH="${
                 lib.makeBinPath [
-                  pkgs.coreutils
                   pkgs.bash
+                  pkgs.coreutils
+                  pkgs.curl
+                  pkgs.gnugrep
+                  pkgs.gnused
+                  pkgs.gnutar
+                  pkgs.gzip
                 ]
-              }:$PATH" bash -s -- --skip-path --skip-aliases \
-              || echo "antigravity: agy install failed; retrying on the next rebuild" >&2
+              }:$PATH"
+              # The installer also configures the shell. Keep those changes out of the managed home.
+              tmp=$(mktemp -d) || exit 1
+              trap 'rm -rf "$tmp"' EXIT
+              curl -fsSL --connect-timeout 10 https://antigravity.google/cli/install.sh -o "$tmp/install.sh" &&
+                HOME="$tmp" XDG_CONFIG_HOME="$tmp/.config" bash "$tmp/install.sh" --dir ${lib.escapeShellArg binDir}
+            ) || echo "antigravity: agy install failed; retrying on the next rebuild" >&2
           fi
         '';
 
