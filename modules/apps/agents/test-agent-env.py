@@ -63,6 +63,15 @@ class AgentEnvironmentTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout.strip(), "project-ready")
 
+    def test_bash_env_loads_once_and_children_inherit_the_tools(self):
+        env = self.env | {"BASH_ENV": str(HOOK)}
+        result = subprocess.run(
+            ["bash", "-c", 'project-tool; bash -c \'project-tool; echo "${BASH_ENV-unset}"\''],
+            cwd=self.project, env=env, capture_output=True, text=True, timeout=20,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stdout.split(), ["project-ready", "project-ready", "unset"])
+
     def test_revoked_project_is_not_loaded_from_an_agent_cache(self):
         result = self.run_shell('''
             original_path="$PATH"

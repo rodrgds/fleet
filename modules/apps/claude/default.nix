@@ -35,13 +35,20 @@ let
   # Attribution lands in commit trailers, PR bodies and session links. Empty
   # strings disable the first two; sessionUrl disables the trailer line.
   managedSettings = pkgs.writeText "claude-code-settings.json" (
-    builtins.toJSON {
-      attribution = {
-        commit = "";
-        pr = "";
-        sessionUrl = false;
-      };
-    }
+    builtins.toJSON (
+      {
+        attribution = {
+          commit = "";
+          pr = "";
+          sessionUrl = false;
+        };
+      }
+      # Claude runs commands in a non-login Bash on Linux, which reads neither
+      # ~/.profile nor ~/.zshenv. BASH_ENV loads the project environment there.
+      // lib.optionalAttrs (!constants.isDarwin) {
+        env.BASH_ENV = "${constants.homeDir}/.config/agent-shell/env.sh";
+      }
+    )
   );
   configure = pkgs.writeShellApplication {
     name = "configure-claude-code";

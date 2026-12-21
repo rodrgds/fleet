@@ -76,6 +76,20 @@ class ClaudeConfigurationTests(unittest.TestCase):
 
         self.assertEqual(json.loads(self.settings.read_text()), {"attribution": ATTRIBUTION})
 
+    def test_managed_environment_joins_existing_variables(self):
+        self.managed_settings.write_text(
+            json.dumps({"attribution": ATTRIBUTION, "env": {"BASH_ENV": "/managed/env.sh"}})
+        )
+        self.settings.parent.mkdir()
+        self.settings.write_text('{"env":{"MINE":"1","BASH_ENV":"/old"}}\n')
+
+        self.configure()
+
+        self.assertEqual(
+            json.loads(self.settings.read_text())["env"],
+            {"MINE": "1", "BASH_ENV": "/managed/env.sh"},
+        )
+
     def test_shared_skills_stay_live_and_private_skills_survive(self):
         for name in ("shared", "private"):
             source = self.skills / name

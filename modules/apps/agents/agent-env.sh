@@ -40,3 +40,5 @@ _agent_env_hook() {
 
 _agent_env_hook
 unset -f _agent_env_hook
+# Child scripts inherit the loaded environment, so only the first shell pays.
+unset BASH_ENV

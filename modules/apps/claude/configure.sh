@@ -38,7 +38,8 @@ configure() {
   # Claude settings stay mutable, but managed values win.
   if [ -f "$settings_file" ]; then
     jq --slurpfile managed "$managed_settings" \
-      '.attribution = ((.attribution | if type == "object" then . else {} end) + $managed[0].attribution)' \
+      '.attribution = ((.attribution | if type == "object" then . else {} end) + $managed[0].attribution)
+        | if $managed[0].env then .env = ((.env // {}) + $managed[0].env) else . end' \
       "$settings_file" > "$temporary_settings"
   else
     jq . "$managed_settings" > "$temporary_settings"
