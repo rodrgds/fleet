@@ -657,7 +657,7 @@ in
             OPENPOST_SUPPORT_EMAIL=rodrigo@openpo.st
             OPENPOST_EMAIL_VERIFICATION_REQUIRED=true
             OPENPOST_EMAIL_PROVIDER=resend
-            OPENPOST_EMAIL_FROM=hello@openpo.st
+            OPENPOST_EMAIL_FROM=OpenPost <hello@openpo.st>
             OPENPOST_DIRECT_OPENAI=true
             # Keep the older image and routing settings for rollback and in-flight receipts.
             OPENPOST_IMAGE_CAPTION_PROVIDER=azure/eu
