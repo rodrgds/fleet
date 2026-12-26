@@ -1,16 +1,30 @@
-# fleet
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/graph.svg?title=fleet&amp;subtitle=NixOS+%C2%B7+macOS+%C2%B7+VPS+over+Tailscale&amp;logo=nixos&amp;theme=orange&amp;font=geist-mono&amp;align=left&amp;border=false&amp;mode=dark" />
+    <img alt="fleet" src="https://shieldcn.dev/header/graph.svg?title=fleet&amp;subtitle=NixOS+%C2%B7+macOS+%C2%B7+VPS+over+Tailscale&amp;logo=nixos&amp;theme=orange&amp;font=geist-mono&amp;align=left&amp;border=false&amp;mode=light" />
+  </picture>
+</p>
 
-[![NixOS](https://img.shields.io/badge/NixOS-26.05-205EA6?style=flat-square&logo=nixos&logoColor=white)](https://nixos.org)
-[![nix-darwin](https://img.shields.io/badge/nix--darwin-26.05-1C1B1A?style=flat-square&logo=apple&logoColor=white)](https://github.com/lnl7/nix-darwin)
-[![Home Manager](https://img.shields.io/badge/Home%20Manager-26.05-66800B?style=flat-square)](https://github.com/nix-community/home-manager)
-[![sops-nix](https://img.shields.io/badge/secrets-sops--nix-BC5215?style=flat-square)](https://github.com/Mic92/sops-nix)
-[![Tailscale](https://img.shields.io/badge/network-Tailscale-24837B?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com)
+<p align="center">
+  <a href="https://nixos.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/NixOS-26.05.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=nixos&amp;mode=dark" /><img alt="NixOS 26.05" src="https://shieldcn.dev/badge/NixOS-26.05.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=nixos&amp;mode=light" /></picture></a>
+  <a href="https://github.com/lnl7/nix-darwin"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/nix--darwin-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=apple&amp;mode=dark" /><img alt="nix-darwin 26.05" src="https://shieldcn.dev/badge/nix--darwin-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=apple&amp;mode=light" /></picture></a>
+  <a href="https://github.com/nix-community/home-manager"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Home%20Manager-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Home4Line&amp;mode=dark" /><img alt="Home Manager 26.05" src="https://shieldcn.dev/badge/Home%20Manager-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Home4Line&amp;mode=light" /></picture></a>
+  <a href="https://hyprland.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Hyprland-Wayland.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=hyprland&amp;mode=dark" /><img alt="Hyprland Wayland" src="https://shieldcn.dev/badge/Hyprland-Wayland.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=hyprland&amp;mode=light" /></picture></a>
+  <a href="https://tailscale.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Tailscale-mesh.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=tailscale&amp;mode=dark" /><img alt="Tailscale mesh" src="https://shieldcn.dev/badge/Tailscale-mesh.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=tailscale&amp;mode=light" /></picture></a>
+  <a href="https://github.com/Mic92/sops-nix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/sops--nix-secrets.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Lock2Line&amp;mode=dark" /><img alt="sops-nix secrets" src="https://shieldcn.dev/badge/sops--nix-secrets.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Lock2Line&amp;mode=light" /></picture></a>
+  <a href="https://github.com/serokell/deploy-rs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:ServerLine&amp;mode=dark" /><img alt="deploy-rs VPS" src="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:ServerLine&amp;mode=light" /></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/rodrgds/fleet"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/group/github/rodrgds/fleet/stars+github/rodrgds/fleet/last-commit.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;mode=dark" /><img alt="fleet GitHub stats" src="https://shieldcn.dev/group/github/rodrgds/fleet/stars+github/rodrgds/fleet/last-commit.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;mode=light" /></picture></a>
+  <a href="#layout"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;theme=orange&amp;mode=dark" /><img alt="3 hosts" src="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;theme=orange&amp;mode=light" /></picture></a>
+</p>
 
 Single flake configuring my machines over Tailscale.
 
 | Host | Platform | Role |
 | --- | --- | --- |
-| `rgo-desktop` | NixOS (`x86_64-linux`) | Main desktop (Hyprland + gaming) and bootable `headless` remote-coding mode |
+| `rgo-desktop` | NixOS (`x86_64-linux`) | Main desktop (Hyprland + gaming + instant Agent Mode for remote coding) |
 | `rgo-laptop` | macOS (`aarch64-darwin`) | Daily laptop (nix-darwin + Home Manager + Homebrew + AeroSpace) |
 | `rgo-vps` | NixOS (`x86_64-linux`) | Production services, containers, and backups (`deploy-rs`) |
 
@@ -37,8 +51,8 @@ rebuild secrets             # edit secrets/secrets.yaml with sops (or `rebuild s
 rgo-doctor                  # check this machine's health
 rgo-doctor rgo-desktop rgo-laptop rgo-vps  # check the whole fleet over Tailscale SSH
 
-rgo-mode headless           # rgo-desktop: live-switch to headless remote T3 Code mode
-rgo-mode desktop            # rgo-desktop: switch back to Hyprland + gaming
+rgo-mode on                 # rgo-desktop: instant Agent Mode (lock, monitors off, stay awake, pause desk daemons)
+rgo-mode off                # rgo-desktop: resume desktop daemons and wake displays (also automatic on unlock)
 ```
 
 `rebuild` refuses to run while plaintext secrets exist and never pushes.
@@ -46,7 +60,7 @@ rgo-mode desktop            # rgo-desktop: switch back to Hyprland + gaming
 ## Highlights
 
 - **One repo, three platforms:** shared OS-agnostic modules with per-platform gating, Home Manager integrated on both NixOS and nix-darwin, and declarative Homebrew on macOS.
-- **Desktop + headless dual mode:** `rgo-desktop` boots into Hyprland + gaming by default, or into its `headless` specialisation (selectable in `systemd-boot` or live via `rgo-mode headless`) with no GUI, sleep masked, and T3 Code running as a lingering user service.
+- **Instant Agent Mode & gaming isolation:** `rgo-desktop` has a 1-click Agent Mode toggle in the top bar (and `rgo-mode`) that locks the screen, powers off displays, inhibits sleep, and pauses desk daemons while keeping T3 Code and apps running. When any game runs under GameMode, background agent cgroups (`app-t3code-agents.slice`) automatically throttle and restore full CPU/IO weight on exit.
 - **Agent-ready workstations:** unified `AGENTS.md` (with generated per-host facts), pinned + local skills, isolated per-session Xvnc screens (`rgo-space` / `desktop` MCP on Linux), signed-in Brave CDP access (`brave-agent` / `brave` MCP), and two-way Tailscale-only SSH (`ssh rgo-desktop`, `ssh rgo-laptop`, `ssh rgo-vps`, `ssh rgo-nas`).
 - **Secrets:** `sops-nix` everywhere; plaintext never enters Git or the Nix store.
 
