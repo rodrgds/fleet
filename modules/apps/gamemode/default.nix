@@ -35,7 +35,7 @@ in
             # gamemoded tracks the actual game binary instead of spamming
             # already-known / refused-to-renice errors.
             filter = {
-              blacklist = "coreutils;bash;sh;reaper;steam-runtime-supervisor;pv-adverb;srt-bwrap";
+              blacklist = "coreutils;bash;sh;reaper;steam-runtime-supervisor;pv-adverb;srt-bwrap;wineserver";
             };
           };
         };

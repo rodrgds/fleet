@@ -213,6 +213,15 @@ hl.window_rule({
   immediate = true,
   no_anim = true,
 })
+hl.window_rule({
+  name = "games-low-latency",
+  match = { class = "(?i)^(steam_app_.*|fortnite.*|gamescope|minecraft.*)$" },
+  workspace = "6 silent",
+  idle_inhibit = "fullscreen",
+  content = "game",
+  immediate = true,
+  no_anim = true,
+})
 -- Workspace 10's music role is now owned by the music scratchpad.
 for i = 1, 9 do
   local key = i

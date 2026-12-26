@@ -19,5 +19,13 @@ in
       nvidiaSettings = true;
       package = config.boot.kernelPackages.nvidiaPackages.stable;
     };
+
+    # Apply shader cache persistence and SDL focus-loss protection globally so
+    # every game (CS2, Fortnite, Steam/Proton, Epic, Minecraft) benefits.
+    environment.sessionVariables = {
+      __GL_SHADER_DISK_CACHE = "1";
+      __GL_SHADER_DISK_CACHE_SKIP_CLEANUP = "1";
+      SDL_VIDEO_MINIMIZE_ON_FOCUS_LOSS = "0";
+    };
   };
 }
