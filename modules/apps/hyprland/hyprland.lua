@@ -35,7 +35,9 @@ hl.config({
       inactive_border = "rgb(@bg2@)",
     },
     resize_on_border = true,
-    allow_tearing = false,
+    -- Allow immediate (tear-enabled) presentation only for windows that opt in
+    -- via `immediate = true` (e.g. cs2-gaming), keeping desktop apps tear-free.
+    allow_tearing = true,
     layout = "dwindle",
   },
   decoration = {
@@ -86,7 +88,9 @@ hl.config({
     vrr = 0,
   },
   render = {
-    direct_scanout = 0,
+    -- Enable direct scanout for fullscreen games (`content = "game"`), skipping
+    -- compositor copy latency when the game matches monitor output geometry.
+    direct_scanout = 2,
   },
   cursor = {
     warp_on_change_workspace = true,
@@ -206,6 +210,7 @@ hl.window_rule({
   idle_inhibit = "fullscreen",
   confine_pointer = true,
   content = "game",
+  immediate = true,
   no_anim = true,
 })
 -- Workspace 10's music role is now owned by the music scratchpad.
