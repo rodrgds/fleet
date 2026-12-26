@@ -55,6 +55,37 @@ let
     '';
   };
 
+  # NixOS runs AppImages through appimage-run via binfmt, which breaks T3 Code's
+  # bundled ~/.t3/bin/t3 wrapper (--appimage-mount/--appimage-extract are passed
+  # to the inner Electron binary). Run the bundled server CLI directly through
+  # appimage-run with ELECTRON_RUN_AS_NODE=1 instead.
+  t3Cli = pkgs.writeShellApplication {
+    name = "t3";
+    runtimeInputs = [
+      pkgs.appimage-run
+      pkgs.coreutils
+      pkgs.gawk
+    ];
+    text = ''
+      app=${lib.escapeShellArg appImage}
+      if [ ! -x "$app" ]; then
+        echo "t3: T3 Code AppImage not found at $app" >&2
+        exit 127
+      fi
+      hash=$(sha256sum "$app" | awk '{print $1}')
+      cache_dir="''${XDG_CACHE_HOME:-$HOME/.cache}/appimage-run/$hash"
+      entry="$cache_dir/resources/app.asar/apps/server/dist/bin.mjs"
+      if [ ! -e "$cache_dir/resources/app.asar" ]; then
+        mkdir -p "$cache_dir"
+        appimage-run -x "$cache_dir" "$app" >/dev/null
+      fi
+      export T3CODE_HOME="''${T3CODE_HOME:-$HOME/.t3}"
+      export ELECTRON_RUN_AS_NODE=1
+      export APPIMAGE="$app"
+      exec appimage-run "$app" "$entry" "$@"
+    '';
+  };
+
   desktopEntry = ''
     [Desktop Entry]
     Type=Application
@@ -71,6 +102,7 @@ in
   options.apps.t3-code = {
     enable = lib.mkEnableOption "T3 Code desktop app";
     autostart = lib.mkEnableOption "opening T3 Code when the desktop session starts";
+    headlessService = lib.mkEnableOption "running T3 Code as a headless systemd user service (no GUI)";
   };
 
   config = lib.mkIf cfg.enable (
@@ -85,6 +117,8 @@ in
           binfmt = true;
         };
 
+        environment.systemPackages = [ t3Cli ];
+
         home-manager.users.${username} =
           { lib, ... }:
           {
@@ -95,7 +129,30 @@ in
             '';
 
             xdg.dataFile."applications/t3code.desktop".text = desktopEntry;
-            xdg.configFile."autostart/t3code.desktop" = lib.mkIf cfg.autostart { text = desktopEntry; };
+            xdg.configFile."autostart/t3code.desktop" = lib.mkIf (cfg.autostart && !cfg.headlessService) {
+              text = desktopEntry;
+            };
+
+            systemd.user.services.t3code-headless = lib.mkIf cfg.headlessService {
+              Unit = {
+                Description = "T3 Code headless server (remote coding mode)";
+                After = [ "network-online.target" ];
+              };
+              Service = {
+                Type = "simple";
+                Environment = [
+                  "PATH=${homeDir}/.local/share/npm-global/bin:${homeDir}/.local/bin:/etc/profiles/per-user/${username}/bin:/run/current-system/sw/bin:/usr/bin:/bin"
+                  "T3CODE_HOME=${homeDir}/.t3"
+                ];
+                ExecStart = "${lib.getExe t3Cli} serve --no-browser --lan";
+                Restart = "on-failure";
+                RestartSec = "5s";
+                # Keep the T3 server alive when parallel builds hit memory pressure.
+                OOMScoreAdjust = -500;
+                ManagedOOMPreference = "omit";
+              };
+              Install.WantedBy = [ "default.target" ];
+            };
           };
       })
     ]

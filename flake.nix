@@ -423,6 +423,33 @@
               python3 ${./modules/apps/claude}/test_configure.py
               touch "$out"
             '';
+        codex-configuration =
+          nixpkgs.legacyPackages.x86_64-linux.runCommand "check-codex-configuration"
+            {
+              nativeBuildInputs = [ nixpkgs.legacyPackages.x86_64-linux.python3 ];
+            }
+            ''
+              python3 ${./modules/apps/codex}/test_configure.py
+              touch "$out"
+            '';
+        rgo-doctor =
+          nixpkgs.legacyPackages.x86_64-linux.runCommand "check-rgo-doctor"
+            {
+              nativeBuildInputs = [ nixpkgs.legacyPackages.x86_64-linux.python3 ];
+            }
+            ''
+              python3 ${./tools/rgo-doctor}/test_rgo_doctor.py
+              touch "$out"
+            '';
+        agent-screens =
+          nixpkgs.legacyPackages.x86_64-linux.runCommand "check-agent-screens"
+            {
+              nativeBuildInputs = [ nixpkgs.legacyPackages.x86_64-linux.python3 ];
+            }
+            ''
+              python3 ${./modules/apps/agent-screens}/test_agent_screens.py
+              touch "$out"
+            '';
         montra-deploy-payloads =
           nixpkgs.legacyPackages.x86_64-linux.runCommand "check-montra-deploy-payloads"
             {

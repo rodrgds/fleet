@@ -262,6 +262,9 @@ in
     enableRootSlice = true;
   };
 
+  # Reboot unattended VPS promptly on kernel oops as well as panic.
+  boot.kernel.sysctl."kernel.panic_on_oops" = 1;
+
   services.journald.extraConfig = ''
     SystemMaxUse=200M
     SystemMaxFileSize=64M

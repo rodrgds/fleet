@@ -58,7 +58,10 @@
 
   nixpkgs.config.allowUnfree = true;
 
-  apps.brave.enable = true;
+  apps.brave = {
+    enable = true;
+    agentBrowser.enable = true;
+  };
 
   darwin.apps.aerospace.enable = true;
   darwin.apps.lightweight-borders.enable = true;

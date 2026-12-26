@@ -208,6 +208,18 @@ let
         run find "$devenv_state" -xdev -maxdepth 1 -type f -name 'shell-*.sh' -mtime +1 -delete
       done
 
+      # Killed git fetches leave tmp_pack_* files behind in .git/objects/pack.
+      if process_running '(^|/)git( |$)'; then
+        log "keeping git tmp_pack files while git is active"
+      else
+        for git_pack_dir in \
+          "$user_home"/dev/*/.git/objects/pack \
+          "$user_home"/.config/home/.git/objects/pack; do
+          [ -d "$git_pack_dir" ] || continue
+          run find "$git_pack_dir" -xdev -maxdepth 1 -type f -name 'tmp_pack_*' -mtime +1 -delete
+        done
+      fi
+
       ${lib.optionalString isDarwin ''
         prune_top_level_by_age "$user_home/Library/Developer/Xcode/DerivedData" 14
         prune_top_level_by_age "$user_home/Library/Application Support/BeeperTexts/api-uploads" 1

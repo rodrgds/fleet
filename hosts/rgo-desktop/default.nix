@@ -1,7 +1,9 @@
 {
   config,
+  constants,
   pkgs,
   lib,
+  username,
   ...
 }:
 {
@@ -23,11 +25,77 @@
   # this user-owned Git checkout, so keep upgrades in the rebuild workflow.
   system.autoUpgrade.enable = lib.mkForce false;
 
-  # Give systemd-oomd real reclaim headroom without consuming SSD space.
+  # Wall-powered desktop: avoid amd-pstate-epp powersave throttling parallel
+  # builds and agent loops when GameMode is not active.
+  powerManagement.cpuFreqGovernor = "performance";
+
+  # Allow unattended agents on rgo-desktop (only this host; rgo-laptop stays
+  # Touch ID / password gated) to run privileged operations without stalling.
+  security.sudo.wheelNeedsPassword = false;
+
+  # Prefer IPv4 over IPv6 so flaky home ISP IPv6 never stalls curl, git, nix,
+  # npm, or Playwright downloads (IPv6 remains available as fallback).
+  environment.etc."gai.conf".text = ''
+    precedence ::ffff:0:0/96  100
+  '';
+
+  # Docker bypasses standard INPUT firewall chains when publishing ports.
+  # Restrict forwarded container traffic to loopback, Tailscale, RFC1918 LAN,
+  # and replies to outbound connections.
+  networking.firewall = {
+    extraCommands = ''
+      iptables -N DOCKER-USER 2>/dev/null || true
+      iptables -F DOCKER-USER
+      iptables -A DOCKER-USER -m conntrack --ctstate ESTABLISHED,RELATED -j RETURN
+      iptables -A DOCKER-USER -i lo -j RETURN
+      iptables -A DOCKER-USER -i tailscale0 -j RETURN
+      iptables -A DOCKER-USER -s 10.0.0.0/8 -j RETURN
+      iptables -A DOCKER-USER -s 172.16.0.0/12 -j RETURN
+      iptables -A DOCKER-USER -s 192.168.0.0/16 -j RETURN
+      iptables -A DOCKER-USER -j REJECT --reject-with icmp-admin-prohibited
+    '';
+    extraStopCommands = ''
+      iptables -F DOCKER-USER 2>/dev/null || true
+    '';
+  };
+
+  # Isolated per-session Xvnc agent screens (rgo-space) and desktop MCP server,
+  # available in both desktop and headless modes without touching Hyprland.
+  apps.agent-screens.enable = true;
+
+  # Keep user services and systemd-run --user jobs alive across sessions and
+  # allow key-only remote SSH access from rgo-laptop over Tailscale only.
+  users.users.${username} = {
+    linger = true;
+    openssh.authorizedKeys.keys = [
+      constants.sshPublicKeys.rgo-laptop
+    ];
+  };
+  core.networking.tailscale.operator = username;
+
+  # Tailscale is already in trustedInterfaces; keep SSH off the LAN/public
+  # firewall so only tailnet peers can connect.
+  services.openssh = {
+    enable = true;
+    openFirewall = false;
+    settings = {
+      PermitRootLogin = "no";
+      PasswordAuthentication = false;
+      KbdInteractiveAuthentication = false;
+    };
+  };
+
+  # Give systemd-oomd real reclaim headroom without consuming SSD space, and
+  # protect the desktop from total freezes when parallel builds spike memory.
   zramSwap = {
     enable = true;
     memoryPercent = 25;
     priority = 100;
+  };
+  systemd.oomd = {
+    enable = true;
+    enableRootSlice = true;
+    enableUserSlices = true;
   };
 
   # Four GiB of historical journals is excessive on the 457 GiB root volume.
@@ -69,7 +137,17 @@
   core.docker.enable = true;
   apps.virtualization.enable = false;
   core.downloads-cleanup.enable = true;
-  core.cache-cleanup.enable = true;
+  core.cache-cleanup = {
+    enable = true;
+    userCache.boundedDirectories = [
+      {
+        # Turbo's local cache never evicts on its own.
+        name = "OpenPost Turbo";
+        directory = "/home/rgo/dev/openpost/.turbo";
+        processPattern = "(^|/)(turbo|bun|node|npm|pnpm)( |$)";
+      }
+    ];
+  };
 
   profiles.personalWorkstation.enable = true;
   profiles.development.enable = true;
@@ -98,7 +176,10 @@
   apps.zsh.enable = false;
 
   apps.thunar.enable = true;
-  apps.brave.enable = true;
+  apps.brave = {
+    enable = true;
+    agentBrowser.enable = true;
+  };
   apps.cursor.enable = false;
   apps.arduino.enable = false;
 
@@ -154,4 +235,81 @@
   apps.obsidian.enable = true;
   apps.obsidian.liveSync.enable = true;
   apps.qdirstat.enable = true;
+
+  # Headless remote-coding tools and quick mode switcher (desktop <-> headless).
+  environment.systemPackages = [
+    pkgs.xvfb-run
+    (pkgs.writeShellApplication {
+      name = "rgo-mode";
+      runtimeInputs = [
+        pkgs.coreutils
+        pkgs.systemd
+      ];
+      text = ''
+        mode=''${1:-status}
+        case "$mode" in
+          status)
+            if systemctl is-active --quiet display-manager.service 2>/dev/null; then
+              echo "desktop (GUI + gaming)"
+            else
+              echo "headless (remote coding, no physical display)"
+            fi
+            ;;
+          headless)
+            spec=/nix/var/nix/profiles/system/specialisation/headless/bin/switch-to-configuration
+            if [ ! -x "$spec" ]; then
+              echo "rgo-mode: headless specialisation not built yet; run rebuild first" >&2
+              exit 1
+            fi
+            echo "Switching to headless mode (stopping GUI, starting t3code-headless)..."
+            sudo systemd-run --unit=rgo-mode-switch --collect "$spec" test
+            ;;
+          desktop)
+            sys=/nix/var/nix/profiles/system/bin/switch-to-configuration
+            echo "Switching to desktop/gaming mode..."
+            sudo systemd-run --unit=rgo-mode-switch --collect "$sys" test
+            ;;
+          *)
+            echo "usage: rgo-mode [status|headless|desktop]" >&2
+            exit 2
+            ;;
+        esac
+      '';
+    })
+  ];
+
+  # Bootable standalone headless mode for remote coding (selectable in
+  # systemd-boot or switched live via `rgo-mode headless`):
+  # - No SDDM, Hyprland, Quickshell, screenshot/dictation/chat GUI apps
+  # - Sleep/suspend/hibernate masked so the box stays reachable 24/7
+  # - T3 Code runs headlessly as a lingering user service (T3 Connect + LAN/tailnet)
+  # - NVIDIA driver and headless Playwright/Chromium remain available
+  specialisation.headless.configuration = {
+    system.nixos.tags = [ "headless" ];
+    apps.agents.hostMode = lib.mkForce "headless (remote coding, no physical display)";
+
+    systemd.defaultUnit = lib.mkForce "multi-user.target";
+    services.displayManager.sddm.enable = lib.mkForce false;
+
+    apps.t3-code = {
+      autostart = lib.mkForce false;
+      headlessService = lib.mkForce true;
+    };
+
+    # Stay awake and recover unattended when nobody is at the desk.
+    boot.kernel.sysctl."kernel.panic_on_oops" = lib.mkForce 1;
+    systemd.targets = {
+      sleep.enable = false;
+      suspend.enable = false;
+      hibernate.enable = false;
+      hybrid-sleep.enable = false;
+      suspend-then-hibernate.enable = false;
+    };
+    services.logind.settings.Login = {
+      HandlePowerKey = "ignore";
+      HandleSuspendKey = "ignore";
+      HandleHibernateKey = "ignore";
+      IdleAction = "ignore";
+    };
+  };
 }

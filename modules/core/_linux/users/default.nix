@@ -23,6 +23,8 @@ in
         "docker"
         "adbusers"
         "kvm"
+        "render"
+        "video"
         "plugdev"
         "dialout"
       ];
