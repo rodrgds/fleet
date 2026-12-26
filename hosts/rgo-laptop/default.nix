@@ -81,7 +81,7 @@
   apps.beeper.enable = true;
   apps.surfshark.enable = true;
 
-  apps.vesktop.enable = true;
+  apps.discord.enable = true;
   apps.obsidian.enable = true;
   apps.obsidian.liveSync.enable = true;
   apps.screenshot-tools.enable = true;

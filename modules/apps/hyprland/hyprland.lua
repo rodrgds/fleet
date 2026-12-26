@@ -168,7 +168,6 @@ routeClass("personal-obsidian", "obsidian", 4)
 routeClass("chat-telegram", "(TelegramDesktop|org[.]telegram[.]desktop)", 5)
 routeClass("chat-teamspeak", "TeamSpeak", 5)
 routeClass("chat-discord", "discord", 5)
-routeClass("chat-vesktop", "vesktop", 5)
 routeClass("chat-beeper", "beeper", 5)
 
 routeClass("gaming-steam", "steam", 6)

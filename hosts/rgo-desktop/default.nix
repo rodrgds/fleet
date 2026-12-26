@@ -224,7 +224,7 @@
     browserPackage = pkgs.ungoogled-chromium;
   };
   apps.beeper.enable = true;
-  apps.vesktop.enable = true;
+  apps.discord.enable = true;
   apps.telegram.enable = true;
   apps.anydesk.enable = true;
 
