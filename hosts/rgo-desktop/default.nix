@@ -243,6 +243,7 @@
       name = "rgo-mode";
       runtimeInputs = [
         pkgs.coreutils
+        pkgs.jq
         pkgs.systemd
       ];
       text = ''
@@ -250,9 +251,14 @@
         case "$mode" in
           status)
             if systemctl is-active --quiet display-manager.service 2>/dev/null; then
-              echo "desktop (GUI + gaming)"
+              echo "active:  desktop (GUI + gaming)"
             else
-              echo "headless (remote coding, no physical display)"
+              echo "active:  headless (remote coding, no physical display)"
+            fi
+            default_entry=$(sudo -n bootctl list --json=short 2>/dev/null \
+              | jq -r '.[] | select(.isDefault == true) | .id' 2>/dev/null | head -n 1 || true)
+            if [ -n "$default_entry" ]; then
+              echo "on boot: $default_entry"
             fi
             ;;
           headless)
@@ -261,11 +267,22 @@
               echo "rgo-mode: headless specialisation not built yet; run rebuild first" >&2
               exit 1
             fi
+            # Pin the newest headless boot entry so a crash or power cut while
+            # away automatically boots back into headless mode instead of SDDM.
+            headless_entry=$(sudo bootctl list --json=short 2>/dev/null \
+              | jq -r '.[] | select(.id | test("headless")) | .id' 2>/dev/null \
+              | sort -V | tail -n 1 || true)
+            if [ -n "$headless_entry" ]; then
+              sudo bootctl set-default "$headless_entry"
+              echo "Default boot entry set to $headless_entry"
+            fi
             echo "Switching to headless mode (stopping GUI, starting t3code-headless)..."
             sudo systemd-run --unit=rgo-mode-switch --collect "$spec" test
             ;;
           desktop)
             sys=/nix/var/nix/profiles/system/bin/switch-to-configuration
+            sudo bootctl set-default "" 2>/dev/null || true
+            echo "Default boot entry restored to desktop/gaming."
             echo "Switching to desktop/gaming mode..."
             sudo systemd-run --unit=rgo-mode-switch --collect "$sys" test
             ;;

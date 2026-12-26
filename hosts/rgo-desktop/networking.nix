@@ -5,6 +5,9 @@ _: {
   # Keep direct encrypted peer connections available with the host firewall on.
   services.tailscale.openFirewall = true;
 
+  # Allow remote Wake-on-LAN from rgo-nas on the home LAN if powered off.
+  networking.interfaces.enp7s0.wakeOnLan.enable = true;
+
   # Keep the desktop on the address trusted by the NAS, but let one network
   # stack own the interface. Mixing scripted addresses, dhcpcd, and
   # NetworkManager gave this NIC two IPv4 addresses and two default routes.
