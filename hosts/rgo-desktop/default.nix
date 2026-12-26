@@ -7,194 +7,190 @@
   ...
 }:
 let
-  eacDir = config.eacnix.boot.directory;
-  eacEsp = config.boot.loader.efi.efiSysMountPoint;
-  eacTimeout = toString config.eacnix.boot.timeout;
-
-  # Append headless/agent BLS entries to eacnix's GRUB menu using the exact
-  # same vendor-signed kernel and initrd that eacnix-boot just installed, and
-  # wire /EFI/<dir>/default.cfg so `rgo-mode headless` survives reboots.
-  syncEacHeadlessBoot = pkgs.writeScriptBin "sync-eac-headless-boot" ''
-    #!${pkgs.python3}/bin/python3
-    import os
-    import re
-    import sys
-
-    esp = ${builtins.toJSON eacEsp}
-    eac_dir = ${builtins.toJSON eacDir}
-    efi_dir = f"EFI/{eac_dir}"
-    dest = os.path.join(esp, efi_dir)
-    entries_dir = os.path.join(dest, "entries")
-    grub_cfg = os.path.join(dest, "grub.cfg")
-    default_cfg = os.path.join(dest, "default.cfg")
-    profile_dir = "/nix/var/nix/profiles"
-    timeout = ${builtins.toJSON eacTimeout}
-
-    if not os.path.isdir(entries_dir):
-        sys.exit(0)
-
-    def write_if_changed(path, text):
-        if os.path.exists(path):
-            with open(path) as f:
-                if f.read() == text:
-                    return
-        tmp = path + ".tmp"
-        with open(tmp, "w") as f:
-            f.write(text)
-        os.replace(tmp, path)
-
-    # Prune old headless entries before regenerating for current generations.
-    for fname in os.listdir(entries_dir):
-        if fname.endswith("~headless.conf"):
-            os.remove(os.path.join(entries_dir, fname))
-
-    gen_re = re.compile(r"^nixos-eac-generation-(\d+)\.conf$")
-    gens = []
-    for fname in os.listdir(entries_dir):
-        m = gen_re.match(fname)
-        if m:
-            gens.append((int(m.group(1)), fname))
-    gens.sort(reverse=True)
-    if not gens:
-        sys.exit(0)
-
-    newest_desktop_id = f"nixos-eac-generation-{gens[0][0]}"
-    newest_headless_id = None
-
-    for number, fname in gens:
-        gen_link = os.path.join(profile_dir, f"system-{number}-link")
-        headless_link = os.path.join(gen_link, "specialisation", "headless")
-        if not os.path.exists(os.path.join(headless_link, "init")):
-            continue
-
-        gen_kernel = os.path.realpath(os.path.join(gen_link, "kernel"))
-        gen_initrd = os.path.realpath(os.path.join(gen_link, "initrd"))
-        hl_kernel = os.path.realpath(os.path.join(headless_link, "kernel"))
-        hl_initrd = os.path.realpath(os.path.join(headless_link, "initrd"))
-        if hl_kernel != gen_kernel or hl_initrd != gen_initrd:
-            print(
-                f"sync-eac-headless-boot: generation {number} headless kernel/initrd differs from eac; skipping",
-                file=sys.stderr,
-            )
-            continue
-
-        with open(os.path.join(entries_dir, fname)) as f:
-            base_text = f.read()
-        linux_m = re.search(r"^linux\s+(\S+)$", base_text, re.MULTILINE)
-        initrd_m = re.search(r"^initrd\s+(\S+)$", base_text, re.MULTILINE)
-        if not linux_m or not initrd_m:
-            continue
-
-        with open(os.path.join(headless_link, "kernel-params")) as f:
-            params = f.read().strip()
-        hl_real = os.path.realpath(headless_link)
-        hl_id = f"nixos-eac-generation-{number}~headless"
-        if newest_headless_id is None:
-            newest_headless_id = hl_id
-
-        write_if_changed(
-            os.path.join(entries_dir, f"{hl_id}.conf"),
-            f"title NixOS Agent / Headless (generation {number})\n"
-            f"version {number}~headless\n"
-            f"linux {linux_m.group(1)}\n"
-            f"initrd {initrd_m.group(1)}\n"
-            f"options init={hl_real}/init {params}\n",
-        )
-
-    write_if_changed(
-        grub_cfg,
-        f"set timeout={timeout}\n"
-        f"set blsdir=/{efi_dir}/entries\n"
-        f'set default="{newest_desktop_id}"\n'
-        f"if test -f /{efi_dir}/default.cfg; then\n"
-        f"  source /{efi_dir}/default.cfg\n"
-        f"fi\n"
-        "function load_video {\n"
-        "  insmod all_video\n"
-        "}\n"
-        "blscfg\n",
-    )
-
-    # Keep an active headless pin pointing at the newest generation across rebuilds.
-    if os.path.exists(default_cfg):
-        with open(default_cfg) as f:
-            cur = f.read()
-        if "~headless" in cur and newest_headless_id:
-            write_if_changed(default_cfg, f'set default="{newest_headless_id}"\n')
-  '';
-
+  # Instant away/agent mode: keeps the desktop session, T3 Code, Brave, and
+  # terminals running while locking the screen, turning both monitors off
+  # (dropping RTX 2070 idle draw), inhibiting sleep/suspend, and pausing
+  # desk-only daemons until unlock.
   rgoMode = pkgs.writeShellApplication {
     name = "rgo-mode";
     runtimeInputs = [
       pkgs.coreutils
       pkgs.findutils
-      pkgs.gnused
-      pkgs.jq
+      pkgs.hyprland
+      pkgs.hyprlock
+      pkgs.libnotify
+      pkgs.procps
       pkgs.systemd
+      pkgs.util-linux
     ];
     text = ''
-      SUDO=/run/wrappers/bin/sudo
-      EAC_DIR="${eacEsp}/EFI/${eacDir}"
-      EAC_DEFAULT_CFG="$EAC_DIR/default.cfg"
+      set -u
 
-      mode=''${1:-status}
-      case "$mode" in
+      runtime_dir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+      state_dir="$runtime_dir/rgo-agent-mode"
+      inhibit_file="$state_dir/inhibit.pid"
+      paused_file="$state_dir/paused-units"
+      lock_file="$runtime_dir/rgo-agent-mode.lock"
+
+      desk_units=(
+        hex-hyprland.service
+        vicinae.service
+        easyeffects.service
+        solaar.service
+        rescrobbled.service
+        hyprsunset.service
+      )
+
+      ensure_hypr_env() {
+        if [ -z "''${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && [ -d "$runtime_dir/hypr" ]; then
+          local sig
+          sig=$(find "$runtime_dir/hypr" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %f\n' 2>/dev/null \
+            | sort -rn | head -n 1 | cut -d' ' -f2- || true)
+          if [ -n "$sig" ]; then
+            export HYPRLAND_INSTANCE_SIGNATURE="$sig"
+          fi
+        fi
+        if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+          local sock
+          sock=$(find "$runtime_dir" -maxdepth 1 -type s -name 'wayland-*' -printf '%f\n' 2>/dev/null \
+            | head -n 1 || true)
+          if [ -n "$sock" ]; then
+            export WAYLAND_DISPLAY="$sock"
+          fi
+        fi
+      }
+
+      inhibit_pid() {
+        local pid
+        pid=$(head -n 1 "$inhibit_file" 2>/dev/null) || return 1
+        [[ ''${pid:-} =~ ^[0-9]+$ ]] || return 1
+        kill -0 "$pid" 2>/dev/null || return 1
+        [[ "$(basename "$(ps -p "$pid" -o comm= 2>/dev/null)")" == "systemd-inhibit" ]] || return 1
+        printf '%s' "$pid"
+      }
+
+      is_active() {
+        inhibit_pid >/dev/null 2>&1
+      }
+
+      enter_agent_mode() {
+        if is_active; then
+          return 0
+        fi
+        ensure_hypr_env
+        mkdir -p "$state_dir"
+
+        # Block system sleep/suspend while allowing hypridle to re-blank monitors
+        # if a mouse bump wakes the lock screen while nobody is at the desk.
+        systemd-inhibit --what=sleep --who="rgo-agent-mode" \
+          --why="Remote coding agent mode" --mode=block \
+          sleep infinity </dev/null >/dev/null 2>&1 9>&- &
+        printf '%s\n' "$!" > "$inhibit_file"
+
+        # Pause desk-only daemons that were actually active so we restore the
+        # exact same set when returning.
+        : > "$paused_file"
+        local to_stop=()
+        for unit in "''${desk_units[@]}"; do
+          if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
+            printf '%s\n' "$unit" >> "$paused_file"
+            to_stop+=("$unit")
+          fi
+        done
+        if [ "''${#to_stop[@]}" -gt 0 ]; then
+          systemctl --user stop --no-block "''${to_stop[@]}" 2>/dev/null || true
+        fi
+
+        # Lock and turn monitors off, then automatically restore when hyprlock exits.
+        nohup "$0" _watch </dev/null >/dev/null 2>&1 9>&- &
+      }
+
+      watch_lock() {
+        ensure_hypr_env
+        if ! pgrep -x hyprlock >/dev/null 2>&1; then
+          (sleep 1 && hyprctl dispatch dpms off >/dev/null 2>&1 || true) &
+          hyprlock >/dev/null 2>&1 || true
+        else
+          hyprctl dispatch dpms off >/dev/null 2>&1 || true
+          while pgrep -x hyprlock >/dev/null 2>&1; do
+            sleep 1
+          done
+        fi
+        "$0" off >/dev/null 2>&1 || true
+      }
+
+      leave_agent_mode() {
+        ensure_hypr_env
+        local was_active=0
+        local pid
+        if pid=$(inhibit_pid); then
+          was_active=1
+          pkill -P "$pid" 2>/dev/null || true
+          kill "$pid" 2>/dev/null || true
+        fi
+
+        if [ -f "$paused_file" ]; then
+          was_active=1
+          local to_start=()
+          while IFS= read -r unit; do
+            [ -n "$unit" ] && to_start+=("$unit")
+          done < "$paused_file"
+          if [ "''${#to_start[@]}" -gt 0 ]; then
+            systemctl --user start --no-block "''${to_start[@]}" 2>/dev/null || true
+          fi
+        fi
+
+        rm -rf "$state_dir"
+        hyprctl dispatch dpms on >/dev/null 2>&1 || true
+        if pgrep -x hyprlock >/dev/null 2>&1; then
+          pkill -USR1 -x hyprlock 2>/dev/null || true
+        fi
+
+        if [ "$was_active" -eq 1 ] && command -v notify-send >/dev/null 2>&1; then
+          notify-send -a "Agent Mode" "Agent mode off" "Desktop daemons restored" 2>/dev/null || true
+        fi
+      }
+
+      cmd=''${1:-status}
+      case "$cmd" in
         status)
-          if systemctl is-active --quiet display-manager.service 2>/dev/null; then
-            echo "active:  desktop (GUI + gaming)"
+          if is_active; then
+            echo "on"
           else
-            echo "active:  headless (remote coding, no physical display)"
-          fi
-          pinned=""
-          if [ -r "$EAC_DEFAULT_CFG" ]; then
-            pinned=$(sed -n 's/^set default="\([^"]*\)"/\1/p' "$EAC_DEFAULT_CFG" | head -n 1 || true)
-          elif "$SUDO" -n test -r "$EAC_DEFAULT_CFG" 2>/dev/null; then
-            pinned=$("$SUDO" -n sed -n 's/^set default="\([^"]*\)"/\1/p' "$EAC_DEFAULT_CFG" 2>/dev/null | head -n 1 || true)
-          fi
-          if [ -n "$pinned" ]; then
-            echo "on boot: $pinned (GRUB)"
-          else
-            echo "on boot: desktop (default)"
+            echo "off"
           fi
           ;;
-        headless)
-          spec=/nix/var/nix/profiles/system/specialisation/headless/bin/switch-to-configuration
-          if [ ! -x "$spec" ]; then
-            echo "rgo-mode: headless specialisation not built yet; run rebuild first" >&2
-            exit 1
-          fi
-          # Pin the newest headless GRUB entry so a crash or power cut while
-          # away automatically boots back into headless mode instead of SDDM.
-          if "$SUDO" test -d "$EAC_DIR/entries"; then
-            hl_conf=$("$SUDO" find "$EAC_DIR/entries" -maxdepth 1 -name 'nixos-eac-generation-*~headless.conf' -printf '%f\n' \
-              | sort -V | tail -n 1 || true)
-            if [ -n "$hl_conf" ]; then
-              hl_id="''${hl_conf%.conf}"
-              printf 'set default="%s"\n' "$hl_id" | "$SUDO" tee "$EAC_DEFAULT_CFG.tmp" >/dev/null
-              "$SUDO" mv -f "$EAC_DEFAULT_CFG.tmp" "$EAC_DEFAULT_CFG"
-              echo "Default GRUB boot entry set to $hl_id"
+        on|headless|agent)
+          (
+            flock -x 9
+            enter_agent_mode
+          ) 9>"$lock_file"
+          echo "on"
+          ;;
+        off|desktop)
+          (
+            flock -x 9
+            leave_agent_mode
+          ) 9>"$lock_file"
+          echo "off"
+          ;;
+        toggle)
+          (
+            flock -x 9
+            if is_active; then
+              leave_agent_mode
+              echo "off"
+            else
+              enter_agent_mode
+              echo "on"
             fi
-          fi
-          # Keep systemd-boot in sync as a fallback if booted outside GRUB.
-          sd_entry=$("$SUDO" bootctl list --json=short 2>/dev/null \
-            | jq -r '.[] | select(.id | test("headless")) | .id' 2>/dev/null \
-            | sort -V | tail -n 1 || true)
-          if [ -n "$sd_entry" ]; then
-            "$SUDO" bootctl set-default "$sd_entry" 2>/dev/null || true
-          fi
-          echo "Switching to headless mode (stopping GUI, starting t3code-headless)..."
-          "$SUDO" systemd-run --unit=rgo-mode-switch --collect "$spec" test
+          ) 9>"$lock_file"
           ;;
-        desktop)
-          sys=/nix/var/nix/profiles/system/bin/switch-to-configuration
-          "$SUDO" rm -f "$EAC_DEFAULT_CFG"
-          "$SUDO" bootctl set-default "" 2>/dev/null || true
-          echo "Default boot entry restored to desktop/gaming."
-          echo "Switching to desktop/gaming mode..."
-          "$SUDO" systemd-run --unit=rgo-mode-switch --collect "$sys" test
+        _watch)
+          watch_lock
           ;;
         *)
-          echo "usage: rgo-mode [status|headless|desktop]" >&2
+          echo "usage: rgo-mode [status|on|off|toggle]" >&2
           exit 2
           ;;
       esac
@@ -434,65 +430,9 @@ in
   apps.obsidian.liveSync.enable = true;
   apps.qdirstat.enable = true;
 
-  # Headless remote-coding tools and quick mode switcher (desktop <-> headless).
+  # Remote-coding tools and instant Away/Agent mode switcher (`rgo-mode`).
   environment.systemPackages = [
     pkgs.xvfb-run
     rgoMode
   ];
-
-  # Run strictly after eacnix-boot (mkAfter = 1500) so every rebuild installs
-  # matching Agent / Headless GRUB entries alongside the signed EAC entries.
-  boot.loader.systemd-boot.extraInstallCommands = lib.mkOrder 1600 ''
-    ${lib.getExe syncEacHeadlessBoot} || echo "warning: sync-eac-headless-boot failed" >&2
-  '';
-
-  # If the user manually picks Desktop/Gaming from GRUB while headless was
-  # pinned, clear the headless pin once graphical.target boots so subsequent
-  # reboots stay in Desktop mode (unattended headless crashes never reach this).
-  systemd.services.rgo-desktop-clear-headless-boot = {
-    description = "Clear headless GRUB boot pin when entering Desktop mode";
-    wantedBy = [ "graphical.target" ];
-    after = [ "local-fs.target" ];
-    unitConfig.ConditionPathExists = "${eacEsp}/EFI/${eacDir}/default.cfg";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.coreutils}/bin/rm -f ${eacEsp}/EFI/${eacDir}/default.cfg";
-    };
-  };
-
-  # Bootable standalone headless mode for remote coding (selectable in the
-  # GRUB boot menu or switched live via the bar button / `rgo-mode headless`):
-  # - No SDDM, Hyprland, Quickshell, screenshot/dictation/chat GUI apps
-  # - Sleep/suspend/hibernate masked so the box stays reachable 24/7
-  # - T3 Code runs headlessly as a lingering user service (T3 Connect + LAN/tailnet)
-  # - NVIDIA driver and headless Playwright/Chromium remain available
-  specialisation.headless.configuration = {
-    system.nixos.tags = [ "headless" ];
-    apps.agents.hostMode = lib.mkForce "headless (remote coding, no physical display)";
-
-    systemd.defaultUnit = lib.mkForce "multi-user.target";
-    services.displayManager.sddm.enable = lib.mkForce false;
-    systemd.services.rgo-desktop-clear-headless-boot.enable = lib.mkForce false;
-
-    apps.t3-code = {
-      autostart = lib.mkForce false;
-      headlessService = lib.mkForce true;
-    };
-
-    # Stay awake and recover unattended when nobody is at the desk.
-    boot.kernel.sysctl."kernel.panic_on_oops" = lib.mkForce 1;
-    systemd.targets = {
-      sleep.enable = false;
-      suspend.enable = false;
-      hibernate.enable = false;
-      hybrid-sleep.enable = false;
-      suspend-then-hibernate.enable = false;
-    };
-    services.logind.settings.Login = {
-      HandlePowerKey = "ignore";
-      HandleSuspendKey = "ignore";
-      HandleHibernateKey = "ignore";
-      IdleAction = "ignore";
-    };
-  };
 }

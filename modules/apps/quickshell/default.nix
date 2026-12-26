@@ -124,7 +124,7 @@ in
     agentModeCommand = lib.mkOption {
       type = lib.types.nullOr lib.types.str;
       default = null;
-      description = "Executable invoked with 'headless' to switch the machine into headless agent mode.";
+      description = "Executable invoked with 'toggle' to switch instant Agent/Away mode.";
     };
   };
 

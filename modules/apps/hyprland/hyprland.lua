@@ -82,6 +82,10 @@ hl.config({
     background_color = "rgb(@bg0@)",
     disable_hyprland_logo = true,
     force_default_wallpaper = 0,
+    -- Allow moving the mouse or pressing a key to wake monitors from DPMS off
+    -- immediately (including when returning from instant Agent Mode).
+    mouse_move_enables_dpms = true,
+    key_press_enables_dpms = true,
     -- The physical outputs run XRGB8888. Keeping portal capture at the same
     -- 8-bit depth avoids NVIDIA/Electron format negotiation failures.
     screencopy_force_8b = true,

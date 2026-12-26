@@ -24,8 +24,8 @@ Singleton {
         Quickshell.execDetached([vicinaePath, "vicinae://launch/power"]);
     }
 
-    function switchToAgentMode(): void {
+    function toggleAgentMode(): void {
         if (agentModePath.length > 0)
-            Quickshell.execDetached([agentModePath, "headless"]);
+            Quickshell.execDetached([agentModePath, "toggle"]);
     }
 }

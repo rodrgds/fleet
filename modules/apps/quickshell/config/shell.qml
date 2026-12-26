@@ -20,16 +20,11 @@ ShellRoot {
         Bar {
             required property var modelData
             screen: modelData
-            onAgentModeRequested: barScreen => agentModeModal.open(barScreen)
         }
     }
 
     AskpassModal {
         id: askpassModal
-    }
-
-    AgentModeModal {
-        id: agentModeModal
     }
 
     IpcHandler {

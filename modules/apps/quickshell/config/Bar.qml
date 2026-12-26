@@ -9,8 +9,6 @@ import qs.services
 PanelWindow {
     id: root
 
-    signal agentModeRequested(var barScreen)
-
     anchors {
         top: true
         left: true
@@ -106,10 +104,10 @@ PanelWindow {
             visible: Runtime.agentModePath.length > 0
             label: "󰚩"
             fontFamily: Theme.monoFont
-            tooltipText: "Agent mode (headless)\n\nStops the desktop session and runs T3 Code headlessly for remote coding.\nClick to switch"
+            tooltipText: "Agent mode (instant away)\n\nLocks screen, turns monitors off, keeps the machine awake, and pauses desk daemons while keeping T3 Code and apps running.\nUnlock to resume instantly"
             onTriggered: button => {
                 if (button === Qt.LeftButton)
-                    root.agentModeRequested(root.screen);
+                    Runtime.toggleAgentMode();
             }
             Layout.alignment: Qt.AlignVCenter
         }
