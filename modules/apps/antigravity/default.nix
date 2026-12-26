@@ -46,10 +46,12 @@ in
   };
 
   config = lib.mkIf cfg.enable {
+    apps.agents.enable = true;
+
     home-manager.users.${username} =
       { lib, ... }:
       {
-        home.file.".gemini/config/AGENTS.md".source = ../agents/AGENTS.md;
+        home.file.".gemini/config/AGENTS.md".source = config.apps.agents.renderedInstructions;
 
         # Merge rather than symlink so `agy mcp` stays writable and unmanaged
         # servers survive rebuilds. `-s` handles an existing empty file.

@@ -35,12 +35,26 @@ configure() {
     jq . "$managed_config" > "$temporary_config"
   fi
 
-  # Claude settings stay mutable, but managed values win.
+  # Claude settings stay mutable, but managed values win. Merge managed
+  # SessionStart hooks without dropping unrelated user hooks or event groups.
   if [ -f "$settings_file" ]; then
-    jq --slurpfile managed "$managed_settings" \
-      '.attribution = ((.attribution | if type == "object" then . else {} end) + $managed[0].attribution)
-        | if $managed[0].env then .env = ((.env // {}) + $managed[0].env) else . end' \
-      "$settings_file" > "$temporary_settings"
+    jq --slurpfile managed "$managed_settings" '
+      .attribution = ((.attribution | if type == "object" then . else {} end) + $managed[0].attribution)
+      | if $managed[0].env then .env = ((.env // {}) + $managed[0].env) else . end
+      | if $managed[0].hooks then
+          .hooks = (
+            (.hooks | if type == "object" then . else {} end) as $existing
+            | reduce ($managed[0].hooks | to_entries[]) as $entry (
+                $existing;
+                .[$entry.key] = (
+                  ((.[$entry.key] | if type == "array" then . else [] end)
+                    | map(select((.hooks // [] | any(.command? | type == "string" and contains("agent-shell/env.sh"))) | not)))
+                  + $entry.value
+                )
+              )
+          )
+        else . end
+    ' "$settings_file" > "$temporary_settings"
   else
     jq . "$managed_settings" > "$temporary_settings"
   fi

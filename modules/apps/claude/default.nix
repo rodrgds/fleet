@@ -10,14 +10,31 @@ let
   cfg = config.apps.claude;
   toolchain = config.apps.javascript-toolchain;
   claudeBin = "${toolchain.npm.binDir}/claude";
+  stdioMcpServers =
+    lib.optionalAttrs (config.apps.agent-screens.mcpCommand != null) {
+      desktop = {
+        type = "stdio";
+        command = config.apps.agent-screens.mcpCommand;
+        args = [ ];
+      };
+    }
+    // lib.optionalAttrs (config.apps.brave.agentBrowser.mcpCommand != null) {
+      brave = {
+        type = "stdio";
+        command = config.apps.brave.agentBrowser.mcpCommand;
+        args = [ ];
+      };
+    };
   executorConfig =
     name: servers:
     pkgs.writeText name (
       builtins.toJSON {
-        mcpServers = lib.mapAttrs (_: url: {
-          type = "http";
-          inherit url;
-        }) servers;
+        mcpServers =
+          (lib.mapAttrs (_: url: {
+            type = "http";
+            inherit url;
+          }) servers)
+          // stdioMcpServers;
       }
     );
   normalizeProfileServers =
@@ -32,6 +49,8 @@ let
       "${lib.escapeShellArg "${constants.homeDir}/${folder}"} ${executorConfig "claude-code-profile-config.json" (normalizeProfileServers servers)}"
     ) cfg.profiles
   );
+  agentShellEnv = "${constants.homeDir}/.config/agent-shell/env.sh";
+  agentShellHookCommand = ''case "''${CLAUDE_ENV_FILE:-}" in */session-env/*/sessionstart-hook-*.sh) grep -Fqx '. "${agentShellEnv}"' "$CLAUDE_ENV_FILE" 2>/dev/null || printf '%s\n' '. "${agentShellEnv}"' >> "$CLAUDE_ENV_FILE" ;; esac'';
   # Attribution lands in commit trailers, PR bodies and session links. Empty
   # strings disable the first two; sessionUrl disables the trailer line.
   managedSettings = pkgs.writeText "claude-code-settings.json" (
@@ -44,9 +63,24 @@ let
         };
       }
       # Claude runs commands in a non-login Bash on Linux, which reads neither
-      # ~/.profile nor ~/.zshenv. BASH_ENV loads the project environment there.
+      # ~/.profile nor ~/.zshenv. BASH_ENV covers normal invocations, and the
+      # SessionStart hook covers socket-stdin invocations (e.g. heredocs) where
+      # Bash skips BASH_ENV.
       // lib.optionalAttrs (!constants.isDarwin) {
-        env.BASH_ENV = "${constants.homeDir}/.config/agent-shell/env.sh";
+        env = {
+          BASH_ENV = agentShellEnv;
+          RGO_AGENT = "claude";
+        };
+        hooks.SessionStart = [
+          {
+            hooks = [
+              {
+                type = "command";
+                command = agentShellHookCommand;
+              }
+            ];
+          }
+        ];
       }
     )
   );
@@ -119,8 +153,8 @@ in
       {
         home.file = lib.mkMerge (
           map (folder: {
-            "${folder}/CLAUDE.md".source = ../agents/AGENTS.md;
-            "${folder}/AGENTS.md".source = ../agents/AGENTS.md;
+            "${folder}/CLAUDE.md".source = config.apps.agents.renderedInstructions;
+            "${folder}/AGENTS.md".source = config.apps.agents.renderedInstructions;
           }) (builtins.attrNames cfg.profiles)
         );
 

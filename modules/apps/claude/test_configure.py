@@ -90,6 +90,49 @@ class ClaudeConfigurationTests(unittest.TestCase):
             {"MINE": "1", "BASH_ENV": "/managed/env.sh"},
         )
 
+    def test_managed_session_start_hook_preserves_user_hooks_and_is_idempotent(self):
+        managed_hook = {
+            "hooks": [
+                {
+                    "type": "command",
+                    "command": 'case "${CLAUDE_ENV_FILE:-}" in */session-env/*/sessionstart-hook-*.sh) . "/home/rgo/.config/agent-shell/env.sh" ;; esac',
+                }
+            ]
+        }
+        self.managed_settings.write_text(
+            json.dumps(
+                {
+                    "attribution": ATTRIBUTION,
+                    "hooks": {"SessionStart": [managed_hook]},
+                }
+            )
+        )
+        user_session_hook = {"hooks": [{"type": "command", "command": "echo hi"}]}
+        user_pretool_hook = {"matcher": "Bash", "hooks": [{"type": "command", "command": "true"}]}
+        stale_managed_hook = {
+            "hooks": [{"type": "command", "command": ". /old/agent-shell/env.sh"}]
+        }
+        self.settings.parent.mkdir()
+        self.settings.write_text(
+            json.dumps(
+                {
+                    "hooks": {
+                        "SessionStart": [user_session_hook, stale_managed_hook],
+                        "PreToolUse": [user_pretool_hook],
+                    }
+                }
+            )
+        )
+
+        self.configure()
+        first = json.loads(self.settings.read_text())
+        self.assertEqual(first["hooks"]["PreToolUse"], [user_pretool_hook])
+        self.assertEqual(first["hooks"]["SessionStart"], [user_session_hook, managed_hook])
+
+        inode = os.stat(self.settings).st_ino
+        self.configure()
+        self.assertEqual(os.stat(self.settings).st_ino, inode)
+
     def test_shared_skills_stay_live_and_private_skills_survive(self):
         for name in ("shared", "private"):
             source = self.skills / name

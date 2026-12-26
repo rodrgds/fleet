@@ -20,14 +20,6 @@ let
       "${homeDir}/.local/state/rgo-maintenance/locks";
 
   cliPackages = builtins.attrValues cfg.npm.cliPackages;
-  managedPackageSpecs = map (cliPackage: cliPackage.package) cliPackages;
-  allowScriptsPackages = lib.unique (
-    lib.flatten (map (cliPackage: cliPackage.allowScripts) cliPackages)
-  );
-  allowScriptsCsv = lib.concatStringsSep "," allowScriptsPackages;
-  allowScriptsArgs = lib.optionals (allowScriptsPackages != [ ]) [
-    (lib.escapeShellArg "--allow-scripts=${allowScriptsCsv}")
-  ];
   retiredPackages = lib.unique (
     cfg.npm.retiredPackages ++ lib.flatten (map (cliPackage: cliPackage.retiredPackages) cliPackages)
   );
@@ -38,6 +30,28 @@ let
   postUpdateHooks = lib.concatStringsSep "\n" (
     lib.flatten (map (cliPackage: cliPackage.postUpdate) cliPackages)
   );
+
+  installOnePackageSnippet =
+    cliPackage:
+    let
+      allowScriptsArg = lib.optionalString (
+        cliPackage.allowScripts != [ ]
+      ) "--allow-scripts=${lib.concatStringsSep "," cliPackage.allowScripts}";
+    in
+    ''
+      if ! npm install \
+        --global \
+        --prefix "$install_root" \
+        --no-audit \
+        --no-fund \
+        ${lib.optionalString (allowScriptsArg != "") (lib.escapeShellArg allowScriptsArg)} \
+        ${lib.escapeShellArg cliPackage.package}; then
+        echo "javascript-toolchain: failed to update ${cliPackage.package}" >&2
+        failed=1
+      fi
+    '';
+
+  installSnippets = lib.concatMapStringsSep "\n" installOnePackageSnippet cliPackages;
 
   toolchainEnabled = cfg.enable || cfg.bun.enable || cliPackages != [ ];
 
@@ -66,9 +80,6 @@ let
 
       export PATH="${cfg.node.binDir}:$PATH"
 
-      managed_packages=(
-      ${lib.concatMapStringsSep "\n" (package: "  ${lib.escapeShellArg package}") managedPackageSpecs}
-      )
       retired_packages=(
       ${lib.concatMapStringsSep "\n" (package: "  ${lib.escapeShellArg package}") retiredPackages}
       )
@@ -81,21 +92,28 @@ let
           >/dev/null 2>&1 || true
       fi
 
-      if [ "''${#managed_packages[@]}" -gt 0 ]; then
-        npm install \
-          ${lib.concatStringsSep " \\\n          " (
-            [
-              "--global"
-              ''--prefix "$install_root"''
-              "--no-audit"
-              "--no-fund"
-            ]
-            ++ allowScriptsArgs
-            ++ [ ''"''${managed_packages[@]}"'' ]
-          )}
-      fi
+      # Update each CLI independently so one transient registry or postinstall
+      # failure never blocks updating the remaining agent CLIs.
+      failed=0
+      ${installSnippets}
 
-      ${postUpdateHooks}
+      ${lib.optionalString (postUpdateHooks != "") ''
+        if ! (
+          ${postUpdateHooks}
+        ); then
+          echo "javascript-toolchain: post-update hook failed" >&2
+          failed=1
+        fi
+      ''}
+
+      for bin_name in ${lib.escapeShellArgs managedBinaries}; do
+        if [ ! -x "$install_root/bin/$bin_name" ]; then
+          echo "javascript-toolchain: missing expected binary $bin_name" >&2
+          failed=1
+        fi
+      done
+
+      exit "$failed"
     '';
   };
 in

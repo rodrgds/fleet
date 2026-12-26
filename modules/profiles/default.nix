@@ -34,6 +34,23 @@ let
     # Work access to Azure (Ascendia's Zorn VMs and Key Vault); login state stays in ~/.azure.
     pkgs.azure-cli
   ];
+
+  # Baseline CLI tools agents expect on PATH (including non-interactive SSH).
+  # Keeps agents from falling back to slower workarounds or one-off nix shells.
+  agentWorkstationPackages = [
+    pkgs.ripgrep
+    pkgs.fd
+    pkgs.jq
+    pkgs.tmux
+    pkgs.uv
+    pkgs.rsync
+    pkgs.file
+    pkgs.zstd
+    pkgs.bc
+    pkgs.delta
+    pkgs.hyperfine
+    pkgs.ffmpeg-headless
+  ];
 in
 {
   options.profiles = {
@@ -103,6 +120,8 @@ in
       apps.antigravity.enable = lib.mkDefault true;
       apps.muse.enable = lib.mkDefault true;
       apps.t3-code.enable = lib.mkDefault true;
+
+      environment.systemPackages = agentWorkstationPackages;
     })
 
     (lib.optionalAttrs isDarwin (
