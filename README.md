@@ -20,7 +20,7 @@
   <a href="https://github.com/Mic92/sops-nix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/sops--nix-encrypted.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;logo=gnupg&amp;logoColor=DA702C&amp;mode=dark" /><img alt="sops-nix encrypted" src="https://shieldcn.dev/badge/sops--nix-encrypted.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;logo=gnupg&amp;logoColor=BC5215&amp;mode=light" /></picture></a>
   <a href="https://podman.io"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Podman-containers.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=podman&amp;mode=dark" /><img alt="Podman containers" src="https://shieldcn.dev/badge/Podman-containers.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=podman&amp;mode=light" /></picture></a>
   <a href="https://github.com/serokell/deploy-rs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=outline&amp;theme=purple&amp;size=sm&amp;font=geist-mono&amp;logo=linux&amp;logoColor=A78BFA&amp;mode=dark" /><img alt="deploy-rs VPS" src="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=outline&amp;theme=purple&amp;size=sm&amp;font=geist-mono&amp;logo=linux&amp;logoColor=5E409D&amp;mode=light" /></picture></a>
-  <a href="https://github.com/rodrgds/rgo-fleet/commits/main"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/last-commit/rodrgds/rgo-fleet.svg?variant=outline&amp;theme=emerald&amp;size=sm&amp;font=geist-mono&amp;mode=dark" /><img alt="last commit" src="https://shieldcn.dev/github/last-commit/rodrgds/rgo-fleet.svg?variant=outline&amp;theme=emerald&amp;size=sm&amp;font=geist-mono&amp;mode=light" /></picture></a>
+  <a href="https://github.com/rodrgds/fleet/commits/main"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/last-commit/rodrgds/fleet.svg?variant=outline&amp;theme=emerald&amp;size=sm&amp;font=geist-mono&amp;mode=dark" /><img alt="last commit" src="https://shieldcn.dev/github/last-commit/rodrgds/fleet.svg?variant=outline&amp;theme=emerald&amp;size=sm&amp;font=geist-mono&amp;mode=light" /></picture></a>
   <a href="#layout"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;mode=dark" /><img alt="3 hosts" src="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;mode=light" /></picture></a>
 </p>
 
@@ -85,7 +85,7 @@ Start from an installed NixOS system with internet access. Keep the spare device
 Use HTTPS because SSH access is not set up yet:
 
 ```bash
-git clone https://github.com/rodrgds/rgo-fleet ~/.config/home
+git clone https://github.com/rodrgds/fleet ~/.config/home
 cd ~/.config/home
 export NIX_CONFIG="experimental-features = nix-command flakes"
 sudo nixos-rebuild switch --flake .#rgo-desktop
