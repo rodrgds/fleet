@@ -8,7 +8,67 @@
 }:
 let
   cfg = config.apps.brave;
-  inherit (constants) isDarwin isLinux;
+  inherit (constants) isDarwin isLinux homeDir;
+  toolchain = config.apps.javascript-toolchain;
+  cdpPort = 9222;
+  mainProfileDir =
+    if isDarwin then
+      "${homeDir}/Library/Application Support/BraveSoftware/Brave-Browser"
+    else
+      "${homeDir}/.config/BraveSoftware/Brave-Browser";
+  agentProfileDir =
+    if isDarwin then
+      "${homeDir}/Library/Application Support/BraveSoftware/Brave-Agent"
+    else
+      "${homeDir}/.config/brave-agent";
+  braveExe =
+    if isDarwin then
+      "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser"
+    else
+      "${pkgs.brave}/bin/brave";
+
+  braveAgentLauncher = pkgs.writeShellApplication {
+    name = "brave-agent";
+    runtimeInputs = [ pkgs.coreutils ];
+    text = ''
+      profile=${lib.escapeShellArg agentProfileDir}
+      mkdir -p "$profile"
+      chmod 700 "$profile"
+      exec ${lib.escapeShellArg braveExe} \
+        "--user-data-dir=$profile" \
+        --remote-debugging-address=127.0.0.1 \
+        --remote-debugging-port=${toString cdpPort} \
+        --no-first-run \
+        --no-default-browser-check \
+        "$@"
+    '';
+  };
+
+  # Bridges Claude/Codex to Brave via official chrome-devtools-mcp:
+  # - If `brave-agent` is listening on 127.0.0.1:9222 (dedicated persistent
+  #   profile for unattended/headless work), attach there.
+  # - Otherwise attach via --autoConnect to your main Brave profile (requires
+  #   enabling brave://inspect/#remote-debugging and clicking Allow in Brave).
+  braveMcpWrapper = pkgs.writeShellApplication {
+    name = "rgo-brave-mcp";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.python3
+      toolchain.node.package
+    ];
+    text = ''
+      mcp_bin=${lib.escapeShellArg "${toolchain.npm.binDir}/chrome-devtools-mcp"}
+      if [ ! -x "$mcp_bin" ]; then
+        echo "rgo-brave-mcp: chrome-devtools-mcp is not installed yet; run update-javascript-toolchain" >&2
+        exit 1
+      fi
+      export PATH="${toolchain.node.binDir}:$PATH"
+      if python3 -c "import socket, sys; s = socket.create_connection(('127.0.0.1', ${toString cdpPort}), timeout=0.4); s.close()" 2>/dev/null; then
+        exec "$mcp_bin" --browserUrl="http://127.0.0.1:${toString cdpPort}" "$@"
+      fi
+      exec "$mcp_bin" --autoConnect --userDataDir=${lib.escapeShellArg mainProfileDir} "$@"
+    '';
+  };
 
   # Brave force-installs these through Chromium's WebAppInstallForceList
   # policy: a real PWA when the site has a manifest, a windowed shortcut
@@ -44,10 +104,35 @@ in
       };
       description = "Web apps Brave installs as standalone apps, by name and URL.";
     };
+
+    agentBrowser = {
+      enable = lib.mkEnableOption "Brave CDP agent access (brave-agent launcher + chrome-devtools-mcp)";
+
+      mcpCommand = lib.mkOption {
+        type = lib.types.nullOr lib.types.str;
+        readOnly = true;
+        default = if cfg.enable && cfg.agentBrowser.enable then lib.getExe braveMcpWrapper else null;
+        description = "Absolute path to the Brave MCP wrapper binary when enabled.";
+      };
+    };
   };
 
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
+      (lib.mkIf cfg.agentBrowser.enable {
+        apps.javascript-toolchain = {
+          enable = true;
+          npm.cliPackages.chrome-devtools-mcp = {
+            package = "chrome-devtools-mcp@latest";
+            binaries = [ "chrome-devtools-mcp" ];
+          };
+        };
+
+        environment.systemPackages = [
+          braveAgentLauncher
+          braveMcpWrapper
+        ];
+      })
       (lib.optionalAttrs isLinux {
         environment.systemPackages = [ pkgs.brave ];
         environment.etc."brave/policies/managed/rgo.json" = lib.mkIf (policies != { }) {
