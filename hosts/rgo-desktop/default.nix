@@ -6,6 +6,201 @@
   username,
   ...
 }:
+let
+  eacDir = config.eacnix.boot.directory;
+  eacEsp = config.boot.loader.efi.efiSysMountPoint;
+  eacTimeout = toString config.eacnix.boot.timeout;
+
+  # Append headless/agent BLS entries to eacnix's GRUB menu using the exact
+  # same vendor-signed kernel and initrd that eacnix-boot just installed, and
+  # wire /EFI/<dir>/default.cfg so `rgo-mode headless` survives reboots.
+  syncEacHeadlessBoot = pkgs.writeScriptBin "sync-eac-headless-boot" ''
+    #!${pkgs.python3}/bin/python3
+    import os
+    import re
+    import sys
+
+    esp = ${builtins.toJSON eacEsp}
+    eac_dir = ${builtins.toJSON eacDir}
+    efi_dir = f"EFI/{eac_dir}"
+    dest = os.path.join(esp, efi_dir)
+    entries_dir = os.path.join(dest, "entries")
+    grub_cfg = os.path.join(dest, "grub.cfg")
+    default_cfg = os.path.join(dest, "default.cfg")
+    profile_dir = "/nix/var/nix/profiles"
+    timeout = ${builtins.toJSON eacTimeout}
+
+    if not os.path.isdir(entries_dir):
+        sys.exit(0)
+
+    def write_if_changed(path, text):
+        if os.path.exists(path):
+            with open(path) as f:
+                if f.read() == text:
+                    return
+        tmp = path + ".tmp"
+        with open(tmp, "w") as f:
+            f.write(text)
+        os.replace(tmp, path)
+
+    # Prune old headless entries before regenerating for current generations.
+    for fname in os.listdir(entries_dir):
+        if fname.endswith("~headless.conf"):
+            os.remove(os.path.join(entries_dir, fname))
+
+    gen_re = re.compile(r"^nixos-eac-generation-(\d+)\.conf$")
+    gens = []
+    for fname in os.listdir(entries_dir):
+        m = gen_re.match(fname)
+        if m:
+            gens.append((int(m.group(1)), fname))
+    gens.sort(reverse=True)
+    if not gens:
+        sys.exit(0)
+
+    newest_desktop_id = f"nixos-eac-generation-{gens[0][0]}"
+    newest_headless_id = None
+
+    for number, fname in gens:
+        gen_link = os.path.join(profile_dir, f"system-{number}-link")
+        headless_link = os.path.join(gen_link, "specialisation", "headless")
+        if not os.path.exists(os.path.join(headless_link, "init")):
+            continue
+
+        gen_kernel = os.path.realpath(os.path.join(gen_link, "kernel"))
+        gen_initrd = os.path.realpath(os.path.join(gen_link, "initrd"))
+        hl_kernel = os.path.realpath(os.path.join(headless_link, "kernel"))
+        hl_initrd = os.path.realpath(os.path.join(headless_link, "initrd"))
+        if hl_kernel != gen_kernel or hl_initrd != gen_initrd:
+            print(
+                f"sync-eac-headless-boot: generation {number} headless kernel/initrd differs from eac; skipping",
+                file=sys.stderr,
+            )
+            continue
+
+        with open(os.path.join(entries_dir, fname)) as f:
+            base_text = f.read()
+        linux_m = re.search(r"^linux\s+(\S+)$", base_text, re.MULTILINE)
+        initrd_m = re.search(r"^initrd\s+(\S+)$", base_text, re.MULTILINE)
+        if not linux_m or not initrd_m:
+            continue
+
+        with open(os.path.join(headless_link, "kernel-params")) as f:
+            params = f.read().strip()
+        hl_real = os.path.realpath(headless_link)
+        hl_id = f"nixos-eac-generation-{number}~headless"
+        if newest_headless_id is None:
+            newest_headless_id = hl_id
+
+        write_if_changed(
+            os.path.join(entries_dir, f"{hl_id}.conf"),
+            f"title NixOS Agent / Headless (generation {number})\n"
+            f"version {number}~headless\n"
+            f"linux {linux_m.group(1)}\n"
+            f"initrd {initrd_m.group(1)}\n"
+            f"options init={hl_real}/init {params}\n",
+        )
+
+    write_if_changed(
+        grub_cfg,
+        f"set timeout={timeout}\n"
+        f"set blsdir=/{efi_dir}/entries\n"
+        f'set default="{newest_desktop_id}"\n'
+        f"if test -f /{efi_dir}/default.cfg; then\n"
+        f"  source /{efi_dir}/default.cfg\n"
+        f"fi\n"
+        "function load_video {\n"
+        "  insmod all_video\n"
+        "}\n"
+        "blscfg\n",
+    )
+
+    # Keep an active headless pin pointing at the newest generation across rebuilds.
+    if os.path.exists(default_cfg):
+        with open(default_cfg) as f:
+            cur = f.read()
+        if "~headless" in cur and newest_headless_id:
+            write_if_changed(default_cfg, f'set default="{newest_headless_id}"\n')
+  '';
+
+  rgoMode = pkgs.writeShellApplication {
+    name = "rgo-mode";
+    runtimeInputs = [
+      pkgs.coreutils
+      pkgs.findutils
+      pkgs.gnused
+      pkgs.jq
+      pkgs.systemd
+    ];
+    text = ''
+      SUDO=/run/wrappers/bin/sudo
+      EAC_DIR="${eacEsp}/EFI/${eacDir}"
+      EAC_DEFAULT_CFG="$EAC_DIR/default.cfg"
+
+      mode=''${1:-status}
+      case "$mode" in
+        status)
+          if systemctl is-active --quiet display-manager.service 2>/dev/null; then
+            echo "active:  desktop (GUI + gaming)"
+          else
+            echo "active:  headless (remote coding, no physical display)"
+          fi
+          pinned=""
+          if [ -r "$EAC_DEFAULT_CFG" ]; then
+            pinned=$(sed -n 's/^set default="\([^"]*\)"/\1/p' "$EAC_DEFAULT_CFG" | head -n 1 || true)
+          elif "$SUDO" -n test -r "$EAC_DEFAULT_CFG" 2>/dev/null; then
+            pinned=$("$SUDO" -n sed -n 's/^set default="\([^"]*\)"/\1/p' "$EAC_DEFAULT_CFG" 2>/dev/null | head -n 1 || true)
+          fi
+          if [ -n "$pinned" ]; then
+            echo "on boot: $pinned (GRUB)"
+          else
+            echo "on boot: desktop (default)"
+          fi
+          ;;
+        headless)
+          spec=/nix/var/nix/profiles/system/specialisation/headless/bin/switch-to-configuration
+          if [ ! -x "$spec" ]; then
+            echo "rgo-mode: headless specialisation not built yet; run rebuild first" >&2
+            exit 1
+          fi
+          # Pin the newest headless GRUB entry so a crash or power cut while
+          # away automatically boots back into headless mode instead of SDDM.
+          if "$SUDO" test -d "$EAC_DIR/entries"; then
+            hl_conf=$("$SUDO" find "$EAC_DIR/entries" -maxdepth 1 -name 'nixos-eac-generation-*~headless.conf' -printf '%f\n' \
+              | sort -V | tail -n 1 || true)
+            if [ -n "$hl_conf" ]; then
+              hl_id="''${hl_conf%.conf}"
+              printf 'set default="%s"\n' "$hl_id" | "$SUDO" tee "$EAC_DEFAULT_CFG.tmp" >/dev/null
+              "$SUDO" mv -f "$EAC_DEFAULT_CFG.tmp" "$EAC_DEFAULT_CFG"
+              echo "Default GRUB boot entry set to $hl_id"
+            fi
+          fi
+          # Keep systemd-boot in sync as a fallback if booted outside GRUB.
+          sd_entry=$("$SUDO" bootctl list --json=short 2>/dev/null \
+            | jq -r '.[] | select(.id | test("headless")) | .id' 2>/dev/null \
+            | sort -V | tail -n 1 || true)
+          if [ -n "$sd_entry" ]; then
+            "$SUDO" bootctl set-default "$sd_entry" 2>/dev/null || true
+          fi
+          echo "Switching to headless mode (stopping GUI, starting t3code-headless)..."
+          "$SUDO" systemd-run --unit=rgo-mode-switch --collect "$spec" test
+          ;;
+        desktop)
+          sys=/nix/var/nix/profiles/system/bin/switch-to-configuration
+          "$SUDO" rm -f "$EAC_DEFAULT_CFG"
+          "$SUDO" bootctl set-default "" 2>/dev/null || true
+          echo "Default boot entry restored to desktop/gaming."
+          echo "Switching to desktop/gaming mode..."
+          "$SUDO" systemd-run --unit=rgo-mode-switch --collect "$sys" test
+          ;;
+        *)
+          echo "usage: rgo-mode [status|headless|desktop]" >&2
+          exit 2
+          ;;
+      esac
+    '';
+  };
+in
 {
   imports = [
     ./hardware-configuration.nix
@@ -186,7 +381,10 @@
   apps.hyprland.enable = true;
   # T3 Code is the main interface; it opens with the session.
   apps.t3-code.autostart = true;
-  apps.quickshell.enable = true;
+  apps.quickshell = {
+    enable = true;
+    agentModeCommand = lib.getExe rgoMode;
+  };
 
   apps.dunst.enable = true;
   apps.solaar.enable = true;
@@ -239,64 +437,31 @@
   # Headless remote-coding tools and quick mode switcher (desktop <-> headless).
   environment.systemPackages = [
     pkgs.xvfb-run
-    (pkgs.writeShellApplication {
-      name = "rgo-mode";
-      runtimeInputs = [
-        pkgs.coreutils
-        pkgs.jq
-        pkgs.systemd
-      ];
-      text = ''
-        mode=''${1:-status}
-        case "$mode" in
-          status)
-            if systemctl is-active --quiet display-manager.service 2>/dev/null; then
-              echo "active:  desktop (GUI + gaming)"
-            else
-              echo "active:  headless (remote coding, no physical display)"
-            fi
-            default_entry=$(sudo -n bootctl list --json=short 2>/dev/null \
-              | jq -r '.[] | select(.isDefault == true) | .id' 2>/dev/null | head -n 1 || true)
-            if [ -n "$default_entry" ]; then
-              echo "on boot: $default_entry"
-            fi
-            ;;
-          headless)
-            spec=/nix/var/nix/profiles/system/specialisation/headless/bin/switch-to-configuration
-            if [ ! -x "$spec" ]; then
-              echo "rgo-mode: headless specialisation not built yet; run rebuild first" >&2
-              exit 1
-            fi
-            # Pin the newest headless boot entry so a crash or power cut while
-            # away automatically boots back into headless mode instead of SDDM.
-            headless_entry=$(sudo bootctl list --json=short 2>/dev/null \
-              | jq -r '.[] | select(.id | test("headless")) | .id' 2>/dev/null \
-              | sort -V | tail -n 1 || true)
-            if [ -n "$headless_entry" ]; then
-              sudo bootctl set-default "$headless_entry"
-              echo "Default boot entry set to $headless_entry"
-            fi
-            echo "Switching to headless mode (stopping GUI, starting t3code-headless)..."
-            sudo systemd-run --unit=rgo-mode-switch --collect "$spec" test
-            ;;
-          desktop)
-            sys=/nix/var/nix/profiles/system/bin/switch-to-configuration
-            sudo bootctl set-default "" 2>/dev/null || true
-            echo "Default boot entry restored to desktop/gaming."
-            echo "Switching to desktop/gaming mode..."
-            sudo systemd-run --unit=rgo-mode-switch --collect "$sys" test
-            ;;
-          *)
-            echo "usage: rgo-mode [status|headless|desktop]" >&2
-            exit 2
-            ;;
-        esac
-      '';
-    })
+    rgoMode
   ];
 
-  # Bootable standalone headless mode for remote coding (selectable in
-  # systemd-boot or switched live via `rgo-mode headless`):
+  # Run strictly after eacnix-boot (mkAfter = 1500) so every rebuild installs
+  # matching Agent / Headless GRUB entries alongside the signed EAC entries.
+  boot.loader.systemd-boot.extraInstallCommands = lib.mkOrder 1600 ''
+    ${lib.getExe syncEacHeadlessBoot} || echo "warning: sync-eac-headless-boot failed" >&2
+  '';
+
+  # If the user manually picks Desktop/Gaming from GRUB while headless was
+  # pinned, clear the headless pin once graphical.target boots so subsequent
+  # reboots stay in Desktop mode (unattended headless crashes never reach this).
+  systemd.services.rgo-desktop-clear-headless-boot = {
+    description = "Clear headless GRUB boot pin when entering Desktop mode";
+    wantedBy = [ "graphical.target" ];
+    after = [ "local-fs.target" ];
+    unitConfig.ConditionPathExists = "${eacEsp}/EFI/${eacDir}/default.cfg";
+    serviceConfig = {
+      Type = "oneshot";
+      ExecStart = "${pkgs.coreutils}/bin/rm -f ${eacEsp}/EFI/${eacDir}/default.cfg";
+    };
+  };
+
+  # Bootable standalone headless mode for remote coding (selectable in the
+  # GRUB boot menu or switched live via the bar button / `rgo-mode headless`):
   # - No SDDM, Hyprland, Quickshell, screenshot/dictation/chat GUI apps
   # - Sleep/suspend/hibernate masked so the box stays reachable 24/7
   # - T3 Code runs headlessly as a lingering user service (T3 Connect + LAN/tailnet)
@@ -307,6 +472,7 @@
 
     systemd.defaultUnit = lib.mkForce "multi-user.target";
     services.displayManager.sddm.enable = lib.mkForce false;
+    systemd.services.rgo-desktop-clear-headless-boot.enable = lib.mkForce false;
 
     apps.t3-code = {
       autostart = lib.mkForce false;

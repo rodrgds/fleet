@@ -30,6 +30,9 @@
       enable = true;
       flavor = "open";
     };
-    boot.addToBootOrder = true;
+    boot = {
+      addToBootOrder = true;
+      timeout = 5;
+    };
   };
 }
