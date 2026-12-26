@@ -1,23 +1,27 @@
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/header/graph.svg?title=fleet&amp;subtitle=NixOS+%C2%B7+macOS+%C2%B7+VPS+over+Tailscale&amp;logo=nixos&amp;theme=orange&amp;font=geist-mono&amp;align=left&amp;border=false&amp;mode=dark" />
-    <img alt="fleet" src="https://shieldcn.dev/header/graph.svg?title=fleet&amp;subtitle=NixOS+%C2%B7+macOS+%C2%B7+VPS+over+Tailscale&amp;logo=nixos&amp;theme=orange&amp;font=geist-mono&amp;align=left&amp;border=false&amp;mode=light" />
-  </picture>
+  <a href="https://rgo.pt">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/header-dark.svg" />
+      <img alt="rgo-fleet" src="assets/header-light.svg" width="840" />
+    </picture>
+  </a>
 </p>
 
 <p align="center">
   <a href="https://nixos.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/NixOS-26.05.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=nixos&amp;mode=dark" /><img alt="NixOS 26.05" src="https://shieldcn.dev/badge/NixOS-26.05.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=nixos&amp;mode=light" /></picture></a>
-  <a href="https://github.com/lnl7/nix-darwin"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/nix--darwin-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=apple&amp;mode=dark" /><img alt="nix-darwin 26.05" src="https://shieldcn.dev/badge/nix--darwin-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=apple&amp;mode=light" /></picture></a>
-  <a href="https://github.com/nix-community/home-manager"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Home%20Manager-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Home4Line&amp;mode=dark" /><img alt="Home Manager 26.05" src="https://shieldcn.dev/badge/Home%20Manager-26.05.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Home4Line&amp;mode=light" /></picture></a>
-  <a href="https://hyprland.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Hyprland-Wayland.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=hyprland&amp;mode=dark" /><img alt="Hyprland Wayland" src="https://shieldcn.dev/badge/Hyprland-Wayland.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=hyprland&amp;mode=light" /></picture></a>
-  <a href="https://tailscale.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Tailscale-mesh.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=tailscale&amp;mode=dark" /><img alt="Tailscale mesh" src="https://shieldcn.dev/badge/Tailscale-mesh.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=tailscale&amp;mode=light" /></picture></a>
-  <a href="https://github.com/Mic92/sops-nix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/sops--nix-secrets.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Lock2Line&amp;mode=dark" /><img alt="sops-nix secrets" src="https://shieldcn.dev/badge/sops--nix-secrets.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:Lock2Line&amp;mode=light" /></picture></a>
-  <a href="https://github.com/serokell/deploy-rs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:ServerLine&amp;mode=dark" /><img alt="deploy-rs VPS" src="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;logo=ri:ServerLine&amp;mode=light" /></picture></a>
+  <a href="https://github.com/lnl7/nix-darwin"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/nix--darwin-26.05.svg?variant=outline&amp;theme=rose&amp;size=sm&amp;font=geist-mono&amp;logo=apple&amp;logoColor=D14D41&amp;mode=dark" /><img alt="nix-darwin 26.05" src="https://shieldcn.dev/badge/nix--darwin-26.05.svg?variant=outline&amp;theme=rose&amp;size=sm&amp;font=geist-mono&amp;logo=apple&amp;logoColor=AF3029&amp;mode=light" /></picture></a>
+  <a href="https://github.com/nix-community/home-manager"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Home%20Manager-26.05.svg?variant=outline&amp;theme=green&amp;size=sm&amp;font=geist-mono&amp;logo=nixos&amp;logoColor=879A39&amp;mode=dark" /><img alt="Home Manager 26.05" src="https://shieldcn.dev/badge/Home%20Manager-26.05.svg?variant=outline&amp;theme=green&amp;size=sm&amp;font=geist-mono&amp;logo=nixos&amp;logoColor=66800B&amp;mode=light" /></picture></a>
+  <a href="https://hyprland.org"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Hyprland-Wayland.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=hyprland&amp;mode=dark" /><img alt="Hyprland Wayland" src="https://shieldcn.dev/badge/Hyprland-Wayland.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=hyprland&amp;mode=light" /></picture></a>
+  <a href="https://brew.sh"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Homebrew-macOS.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=homebrew&amp;mode=dark" /><img alt="Homebrew macOS" src="https://shieldcn.dev/badge/Homebrew-macOS.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=homebrew&amp;mode=light" /></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/rodrgds/fleet"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/group/github/rodrgds/fleet/stars+github/rodrgds/fleet/last-commit.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;mode=dark" /><img alt="fleet GitHub stats" src="https://shieldcn.dev/group/github/rodrgds/fleet/stars+github/rodrgds/fleet/last-commit.svg?variant=secondary&amp;size=sm&amp;font=geist-mono&amp;mode=light" /></picture></a>
-  <a href="#layout"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;theme=orange&amp;mode=dark" /><img alt="3 hosts" src="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;theme=orange&amp;mode=light" /></picture></a>
+  <a href="https://tailscale.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Tailscale-mesh.svg?variant=outline&amp;theme=cyan&amp;size=sm&amp;font=geist-mono&amp;logo=tailscale&amp;logoColor=3AA99F&amp;mode=dark" /><img alt="Tailscale mesh" src="https://shieldcn.dev/badge/Tailscale-mesh.svg?variant=outline&amp;theme=cyan&amp;size=sm&amp;font=geist-mono&amp;logo=tailscale&amp;logoColor=24837B&amp;mode=light" /></picture></a>
+  <a href="https://github.com/Mic92/sops-nix"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/sops--nix-encrypted.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;logo=gnupg&amp;logoColor=DA702C&amp;mode=dark" /><img alt="sops-nix encrypted" src="https://shieldcn.dev/badge/sops--nix-encrypted.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;logo=gnupg&amp;logoColor=BC5215&amp;mode=light" /></picture></a>
+  <a href="https://podman.io"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/Podman-containers.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=podman&amp;mode=dark" /><img alt="Podman containers" src="https://shieldcn.dev/badge/Podman-containers.svg?variant=branded&amp;size=sm&amp;font=geist-mono&amp;logo=podman&amp;mode=light" /></picture></a>
+  <a href="https://github.com/serokell/deploy-rs"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=outline&amp;theme=purple&amp;size=sm&amp;font=geist-mono&amp;logo=linux&amp;logoColor=A78BFA&amp;mode=dark" /><img alt="deploy-rs VPS" src="https://shieldcn.dev/badge/deploy--rs-VPS.svg?variant=outline&amp;theme=purple&amp;size=sm&amp;font=geist-mono&amp;logo=linux&amp;logoColor=5E409D&amp;mode=light" /></picture></a>
+  <a href="https://github.com/rodrgds/rgo-fleet/commits/main"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/github/last-commit/rodrgds/rgo-fleet.svg?variant=outline&amp;theme=emerald&amp;size=sm&amp;font=geist-mono&amp;mode=dark" /><img alt="last commit" src="https://shieldcn.dev/github/last-commit/rodrgds/rgo-fleet.svg?variant=outline&amp;theme=emerald&amp;size=sm&amp;font=geist-mono&amp;mode=light" /></picture></a>
+  <a href="#layout"><picture><source media="(prefers-color-scheme: dark)" srcset="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;mode=dark" /><img alt="3 hosts" src="https://shieldcn.dev/badge/hosts-3.svg?variant=outline&amp;theme=orange&amp;size=sm&amp;font=geist-mono&amp;statusDot=true&amp;mode=light" /></picture></a>
 </p>
 
 Single flake configuring my machines over Tailscale.
@@ -81,7 +85,7 @@ Start from an installed NixOS system with internet access. Keep the spare device
 Use HTTPS because SSH access is not set up yet:
 
 ```bash
-git clone https://github.com/rodrgds/fleet ~/.config/home
+git clone https://github.com/rodrgds/rgo-fleet ~/.config/home
 cd ~/.config/home
 export NIX_CONFIG="experimental-features = nix-command flakes"
 sudo nixos-rebuild switch --flake .#rgo-desktop
