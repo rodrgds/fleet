@@ -1,45 +1,54 @@
-# NixOS and macOS Config
+# fleet
 
-![Screenshot](screenshot.png)
+[![NixOS](https://img.shields.io/badge/NixOS-26.05-205EA6?style=flat-square&logo=nixos&logoColor=white)](https://nixos.org)
+[![nix-darwin](https://img.shields.io/badge/nix--darwin-26.05-1C1B1A?style=flat-square&logo=apple&logoColor=white)](https://github.com/lnl7/nix-darwin)
+[![Home Manager](https://img.shields.io/badge/Home%20Manager-26.05-66800B?style=flat-square)](https://github.com/nix-community/home-manager)
+[![sops-nix](https://img.shields.io/badge/secrets-sops--nix-BC5215?style=flat-square)](https://github.com/Mic92/sops-nix)
+[![Tailscale](https://img.shields.io/badge/network-Tailscale-24837B?style=flat-square&logo=tailscale&logoColor=white)](https://tailscale.com)
 
-One flake-based repo that configures three of my machines:
+Single flake configuring my machines over Tailscale.
 
 | Host | Platform | Role |
 | --- | --- | --- |
-| `rgo-desktop` | NixOS (x86_64-linux) | Main desktop, Hyprland, gaming |
-| `rgo-laptop` | macOS (aarch64-darwin) | nix-darwin + Home Manager + Homebrew |
-| `rgo-vps` | NixOS (x86_64-linux) | Remote services and containers |
-
-All three are on Tailscale.
+| `rgo-desktop` | NixOS (`x86_64-linux`) | Main desktop (Hyprland + gaming) and bootable `headless` remote-coding mode |
+| `rgo-laptop` | macOS (`aarch64-darwin`) | Daily laptop (nix-darwin + Home Manager + Homebrew + AeroSpace) |
+| `rgo-vps` | NixOS (`x86_64-linux`) | Production services, containers, and backups (`deploy-rs`) |
 
 ## Layout
 
 ```text
-flake.nix   inputs + host wiring + deploy-rs config
-hosts/      per-machine top-level options
-modules/    shared app, core, service, and hosting modules
-packages/   local package/overlay definitions
-secrets/    sops-nix encrypted files + wiring
-tools/      rebuild-wizard (the `rebuild` command)
+flake.nix   inputs, host wiring, checks, and deploy-rs config
+hosts/      per-machine configuration and hardware definitions
+modules/    shared OS-agnostic app, core, profile, service, and hosting modules
+packages/   local packages and overlays
+secrets/    sops-nix encrypted files and key wiring
+tests/      contract tests for backup, vault publishing, and database roles
+tools/      rebuild-wizard (`rebuild`), `rgo-doctor`, and NAS ACL tooling
 ```
 
-## Highlights
-
-- One repo, three platforms, shared modules with per-platform gating where needed.
-- Home Manager integrated into both NixOS and nix-darwin; Homebrew declaratively managed on macOS.
-- `sops-nix` for personal and server secrets.
-- A single `rebuild` command for every host.
-
-## Rebuilding
+## Day-to-day commands
 
 ```bash
-rebuild             # this machine; skips activation when nothing changed
-rebuild update      # update flake inputs, rebuild, refresh CLIs and Homebrew in the background
-rebuild vps         # deploy-rs to rgo-vps, from either machine
-rebuild secrets     # edit secrets/secrets.yaml with sops (or `rebuild secrets <name>`)
+rebuild                     # build & switch this machine (skips activation if unchanged)
+rebuild update              # update flake inputs, rebuild, refresh CLIs and Homebrew
+rebuild vps                 # deploy-rs to rgo-vps from either workstation
+rebuild secrets             # edit secrets/secrets.yaml with sops (or `rebuild secrets <name>`)
+
+rgo-doctor                  # check this machine's health
+rgo-doctor rgo-desktop rgo-laptop rgo-vps  # check the whole fleet over Tailscale SSH
+
+rgo-mode headless           # rgo-desktop: live-switch to headless remote T3 Code mode
+rgo-mode desktop            # rgo-desktop: switch back to Hyprland + gaming
 ```
 
 `rebuild` refuses to run while plaintext secrets exist and never pushes.
+
+## Highlights
+
+- **One repo, three platforms:** shared OS-agnostic modules with per-platform gating, Home Manager integrated on both NixOS and nix-darwin, and declarative Homebrew on macOS.
+- **Desktop + headless dual mode:** `rgo-desktop` boots into Hyprland + gaming by default, or into its `headless` specialisation (selectable in `systemd-boot` or live via `rgo-mode headless`) with no GUI, sleep masked, and T3 Code running as a lingering user service.
+- **Agent-ready workstations:** unified `AGENTS.md` (with generated per-host facts), pinned + local skills, isolated per-session Xvnc screens (`rgo-space` / `desktop` MCP on Linux), signed-in Brave CDP access (`brave-agent` / `brave` MCP), and two-way Tailscale-only SSH (`ssh rgo-desktop`, `ssh rgo-laptop`, `ssh rgo-vps`, `ssh rgo-nas`).
+- **Secrets:** `sops-nix` everywhere; plaintext never enters Git or the Nix store.
 
 ## Secrets
 
@@ -47,9 +56,7 @@ Use `rebuild secrets` for personal secrets or `rebuild secrets vps-secrets` for 
 
 Keep a spare device with a working SOPS key. A new device's key cannot decrypt the existing files until a device with access re-encrypts them for it.
 
-`secrets/vps-secrets-desktop-rekey.yaml` preserves the desktop's encrypted rotation
-from before the upstream merge. It is not consumed by any service. The active
-`vps-secrets.yaml` is encrypted for the current desktop key.
+`secrets/vps-secrets-desktop-rekey.yaml` preserves the desktop's encrypted rotation from before the upstream merge. It is not consumed by any service; the active `vps-secrets.yaml` is encrypted for the current desktop key.
 
 ## Set up a new desktop
 
@@ -60,7 +67,7 @@ Start from an installed NixOS system with internet access. Keep the spare device
 Use HTTPS because SSH access is not set up yet:
 
 ```bash
-git clone https://github.com/rodrgds/nix-config ~/.config/home
+git clone https://github.com/rodrgds/fleet ~/.config/home
 cd ~/.config/home
 export NIX_CONFIG="experimental-features = nix-command flakes"
 sudo nixos-rebuild switch --flake .#rgo-desktop
@@ -111,7 +118,7 @@ Commit and push the encrypted files and recipient config from the spare device, 
 ```bash
 nix shell nixpkgs#sops -c sops decrypt secrets/secrets.yaml > /dev/null
 rebuild
-systemctl --user --failed
+rgo-doctor
 ```
 
 Alternatively, temporarily use the spare device's key locally to do the rotation. Keep it outside the repo with permissions `600`, never display it, and remove the borrowed copy after verifying the desktop's own key works.
@@ -144,7 +151,7 @@ nix run github:nix-community/nixos-anywhere -- \
 
 ## Troubleshooting
 
-- `homebrew option does not exist` - you are building the wrong host. `rgo-laptop` is macOS, `rgo-desktop` is NixOS.
-- `SOPS: failed to decrypt` - check `~/.config/sops/age/keys.txt` exists, matches `secrets/.sops.yaml`, and is `chmod 600`.
-- macOS `_nixbld1 does not exist` after a macOS update - see `NixOS/nix#10892`.
-- First build takes a long time - normal.
+- `homebrew option does not exist`: you are building the wrong host (`rgo-laptop` is macOS, `rgo-desktop` is NixOS).
+- `SOPS: failed to decrypt`: check `~/.config/sops/age/keys.txt` exists, matches `secrets/.sops.yaml`, and is `chmod 600`.
+- macOS `_nixbld1 does not exist` after a macOS update: see `NixOS/nix#10892`.
+- First build takes a long time: normal.
