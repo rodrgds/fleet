@@ -99,6 +99,7 @@ let
     '';
   };
   runtimeQml = pkgs.replaceVars ./config/Runtime.qml.in {
+    agentModePath = lib.optionalString (cfg.agentModeCommand != null) cfg.agentModeCommand;
     bashPath = lib.getExe pkgs.bash;
     dfPath = lib.getExe' pkgs.coreutils "df";
     hyprctlPath = lib.getExe' pkgs.hyprland "hyprctl";
@@ -120,6 +121,11 @@ in
 {
   options.apps.quickshell = {
     enable = lib.mkEnableOption "Enable the rgo Quickshell bar";
+    agentModeCommand = lib.mkOption {
+      type = lib.types.nullOr lib.types.str;
+      default = null;
+      description = "Executable invoked with 'headless' to switch the machine into headless agent mode.";
+    };
   };
 
   config = lib.mkIf cfg.enable {

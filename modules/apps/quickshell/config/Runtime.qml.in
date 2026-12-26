@@ -3,6 +3,7 @@ pragma Singleton
 import Quickshell
 
 Singleton {
+    readonly property string agentModePath: "@agentModePath@"
     readonly property string bashPath: "@bashPath@"
     readonly property string dfPath: "@dfPath@"
     readonly property string hyprctlPath: "@hyprctlPath@"
@@ -21,5 +22,10 @@ Singleton {
 
     function openPowerMenu(): void {
         Quickshell.execDetached([vicinaePath, "vicinae://launch/power"]);
+    }
+
+    function switchToAgentMode(): void {
+        if (agentModePath.length > 0)
+            Quickshell.execDetached([agentModePath, "headless"]);
     }
 }

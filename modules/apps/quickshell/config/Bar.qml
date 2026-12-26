@@ -9,6 +9,8 @@ import qs.services
 PanelWindow {
     id: root
 
+    signal agentModeRequested(var barScreen)
+
     anchors {
         top: true
         left: true
@@ -96,6 +98,18 @@ PanelWindow {
             onTriggered: button => {
                 if (button === Qt.LeftButton)
                     Caffeine.toggle();
+            }
+            Layout.alignment: Qt.AlignVCenter
+        }
+
+        ToolButton {
+            visible: Runtime.agentModePath.length > 0
+            label: "󰚩"
+            fontFamily: Theme.monoFont
+            tooltipText: "Agent mode (headless)\n\nStops the desktop session and runs T3 Code headlessly for remote coding.\nClick to switch"
+            onTriggered: button => {
+                if (button === Qt.LeftButton)
+                    root.agentModeRequested(root.screen);
             }
             Layout.alignment: Qt.AlignVCenter
         }
