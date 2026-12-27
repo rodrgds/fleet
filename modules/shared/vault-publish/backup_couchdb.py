@@ -18,11 +18,15 @@ import argparse
 import base64
 import datetime
 import gzip
+import http.client
 import json
 import os
 import re
 import shutil
+import socket
 import sys
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -50,6 +54,9 @@ def fetch(settings, destination, timeout=600):
         fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, 'wb') as raw, gzip.GzipFile(fileobj=raw, mode='wb') as handle:
             shutil.copyfileobj(response, handle, 1024 * 1024)
+            # Fixed-size reads can return EOF without raising IncompleteRead.
+            if response.length:
+                raise http.client.IncompleteRead(b'', response.length)
             handle.flush()
         with open(destination, 'rb') as written:
             os.fsync(written.fileno())
@@ -77,6 +84,15 @@ def prune(directory, database, keep):
             os.unlink(os.path.join(directory, name))
 
 
+def transient(error):
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code in (408, 429, 500, 502, 503, 504)
+    if isinstance(error, urllib.error.URLError):
+        error = error.reason
+    return isinstance(error, (http.client.IncompleteRead, ConnectionError, socket.timeout,
+                              TimeoutError, socket.gaierror, json.JSONDecodeError, UnicodeDecodeError))
+
+
 def run(settings_path, directory, keep=KEEP, now=None):
     with open(settings_path) as handle:
         settings = json.load(handle)
@@ -84,14 +100,19 @@ def run(settings_path, directory, keep=KEEP, now=None):
     stamp = (now or datetime.datetime.now(datetime.timezone.utc)).strftime('%Y%m%dT%H%M%SZ')
     name = '%s-%s.json.gz' % (database, stamp)
     temporary = os.path.join(directory, '.tmp-' + name)
-    try:
-        fetch(settings, temporary)
-        count = check(temporary)
-        os.replace(temporary, os.path.join(directory, name))
-    except BaseException:
-        if os.path.lexists(temporary):
-            os.unlink(temporary)
-        raise
+    for delay in (30, 120, None):
+        try:
+            fetch(settings, temporary)
+            count = check(temporary)
+            os.replace(temporary, os.path.join(directory, name))
+            break
+        except BaseException as error:
+            if os.path.lexists(temporary):
+                os.unlink(temporary)
+            if delay is None or not transient(error):
+                raise
+            log('transfer failed (%s), retrying in %ds' % (type(error).__name__, delay))
+            time.sleep(delay)
     prune(directory, database, max(keep, 1))
     log('wrote %s (%d documents)' % (name, count))
     return name
@@ -106,7 +127,7 @@ def main(argv=None):
     os.umask(0o077)
     try:
         run(args.settings, args.dir, args.keep)
-    except (OSError, ValueError, KeyError) as error:
+    except (OSError, ValueError, KeyError, http.client.IncompleteRead) as error:
         log('failed, older dumps kept: %s' % error)
         return 1
     return 0

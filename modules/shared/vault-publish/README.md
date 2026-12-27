@@ -158,7 +158,9 @@ locally: never write to `vault/`. Install and verify it in step 1.
 `nas-mirror` credentials and writes
 `/volume1/docker/vault-mirror/backups/secondbrain-<time>.json.gz`
 (`_all_docs` with documents, attachments and conflicts), keeping the newest
-14. A failed or empty dump keeps the older ones. No other NAS copy covers
+14. Interrupted transfers and transient HTTP errors get two fresh attempts
+after waits of 30 and 120 seconds. A failed or empty dump keeps the older
+ones. No other NAS copy covers
 CouchDB: as of December 2026 Hyper Backup is not installed and only the
 `jdsystem` share has snapshots, so neither the `docker` nor the `homes` share
 is snapshotted. These dumps protect against deletions and bad edits

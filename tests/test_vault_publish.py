@@ -13,6 +13,7 @@ import tempfile
 import textwrap
 import threading
 import unittest
+from unittest import mock
 
 MODULE = Path(__file__).resolve().parents[1] / 'modules/shared/vault-publish'
 sys.path.insert(0, str(MODULE))
@@ -633,6 +634,7 @@ class Backup(unittest.TestCase):
         self.dumps.mkdir()
         self.response = (200, {'total_rows': 1, 'rows': [
             {'id': 'a', 'doc': {'_id': 'a', '_rev': '1-x', 'data': 'note'}}]})
+        self.truncated = 0
         self.requests = []
         test = self
 
@@ -641,6 +643,12 @@ class Backup(unittest.TestCase):
                 test.requests.append((self.path, self.headers.get('Authorization')))
                 status, body = test.response
                 self.send_response(status)
+                if test.truncated:
+                    test.truncated -= 1
+                    self.send_header('Transfer-Encoding', 'chunked')
+                    self.end_headers()
+                    self.wfile.write(b'100\r\n{"rows":[')
+                    return
                 self.end_headers()
                 self.wfile.write(json.dumps(body).encode())
 
@@ -673,12 +681,38 @@ class Backup(unittest.TestCase):
         self.assertEqual(path, '/secondbrain/_all_docs?include_docs=true&attachments=true&conflicts=true')
         self.assertEqual(authorization, 'Basic ' + base64.b64encode(b'nas-mirror:pw').decode())
 
-    def test_a_failed_or_empty_dump_keeps_older_dumps(self):
+    @mock.patch('time.sleep')
+    def test_interrupted_transfer_restarts_from_scratch(self, sleep):
+        self.truncated = 2
+        name = self.backup()
+        self.assertEqual(len(self.requests), 3)
+        self.assertEqual([p.name for p in self.dumps.iterdir()], [name])
+        self.assertEqual(backup_couchdb.check(self.dumps / name), 1)
+        self.assertEqual(stat.S_IMODE((self.dumps / name).stat().st_mode), 0o600)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertGreater(sleep.call_args_list[1].args[0], sleep.call_args_list[0].args[0])
+
+    @mock.patch('time.sleep')
+    def test_persistent_interruption_keeps_last_dump_and_exits(self, sleep):
         first = self.backup()
-        for response in ((500, {'error': 'boom'}), (200, {'total_rows': 0, 'rows': []})):
+        self.truncated = 10
+        with contextlib.redirect_stderr(io.StringIO()), mock.patch('os.umask'):
+            result = backup_couchdb.main(['--settings', str(self.settings), '--dir', str(self.dumps)])
+        self.assertEqual(result, 1)
+        self.assertEqual(len(self.requests), 4)
+        self.assertEqual(sleep.call_count, 2)
+        self.assertEqual([p.name for p in self.dumps.iterdir()], [first])
+
+    @mock.patch('time.sleep')
+    def test_a_failed_or_empty_dump_keeps_older_dumps(self, sleep):
+        first = self.backup()
+        for response, attempts in [((500, {'error': 'boom'}), 3), ((401, {'error': 'auth'}), 1),
+                                   ((200, {'total_rows': 0, 'rows': []}), 1)]:
             self.response = response
+            self.requests.clear()
             with self.assertRaises((OSError, ValueError)):
                 self.backup()
+            self.assertEqual(len(self.requests), attempts)
         self.assertEqual([p.name for p in self.dumps.iterdir()], [first])
 
 
