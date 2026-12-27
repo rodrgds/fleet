@@ -41,18 +41,12 @@ let
   couchUser = "obsidian";
   remoteId = "rgo-nas-couchdb";
 
-  # Community plugins every device runs. Their files and settings, the
-  # Minimal theme and the rgo snippet are installed once on one device and
-  # reach the others through LiveSync's hidden-file sync. rgo-site and the
-  # rgo snippet are built from ~/dev/personal-website (bun run
-  # plugin:install), belki-today from ~/dev/obsidian-belki-tasks.
-  # LiveSync itself stays out: its data.json holds this device's settings.
-  # The Android phone is not managed by Nix: after changing what is shared,
-  # also merge liveSyncManaged into its LiveSync data.json (vault at
-  # Documents/2ndbrain), with Obsidian stopped, or it keeps the old patterns.
-  sharedPlugins = [
+  # Obsidian Setup keeps the task plugin ID so existing shortcuts and
+  # Android's hidden-file allowlist work. Sync itself stays device-local.
+  sharedPlugins = [ "belki-today" ];
+  retiredPlugins = [
+    "paper-planner"
     "rgo-site"
-    "belki-today"
     "obsidian-minimal-settings"
     "sectioned-sidebar"
     "enchanted-animations"
@@ -61,10 +55,8 @@ let
   # match or the scan never descends into them.
   internalFilePatterns = lib.concatStringsSep ", " [
     ''^\.obsidian$''
-    ''^\.obsidian\/(plugins|themes|snippets)$''
+    ''^\.obsidian\/plugins$''
     ''^\.obsidian\/plugins\/(${lib.concatStringsSep "|" sharedPlugins})(\/|$)''
-    ''^\.obsidian\/themes\/Minimal(\/|$)''
-    ''^\.obsidian\/snippets\/rgo\.css$''
     ''^\.obsidian\/(appearance|community-plugins|daily-notes)\.json$''
   ];
 
@@ -107,7 +99,7 @@ let
         concurrencyOfReadChunksOnline = 30;
         minimumIntervalOfReadChunksOnline = 25;
         usePluginSyncV2 = true;
-        # The rgo-site plugin shows one combined sync and publish status;
+        # Obsidian Setup shows one combined sync and publish status;
         # LiveSync's own overlay and status bar text stay hidden. Warn only if
         # the database passes 2 GB (unset, LiveSync asks on every start).
         showStatusOnEditor = false;
@@ -204,10 +196,12 @@ in
                   # The shared plugins arrive through LiveSync; Obsidian loads
                   # them at its next start once their files are there. Listing
                   # them all keeps a new device's file equal to the shared one.
-                  # Both planners handle .planner shortcuts. Keep the old plugin
-                  # and its data on disk, but never activate both together.
-                  if "$jq" -e 'index("paper-planner") != null' "$plugins" >/dev/null; then
-                    "$jq" 'map(select(. != "paper-planner"))' "$plugins" > "$plugins.tmp" && mv "$plugins.tmp" "$plugins"
+                  # Leave retired files and settings on disk for recovery.
+                  "$jq" '. - ${builtins.toJSON retiredPlugins}' "$plugins" > "$plugins.tmp"
+                  if ! ${pkgs.diffutils}/bin/cmp -s "$plugins.tmp" "$plugins"; then
+                    mv "$plugins.tmp" "$plugins"
+                  else
+                    rm -f "$plugins.tmp"
                   fi
                   for id in obsidian-livesync ${lib.concatStringsSep " " sharedPlugins}; do
                     if ! "$jq" -e --arg id "$id" 'any(.[]; . == $id)' "$plugins" >/dev/null; then
@@ -215,11 +209,10 @@ in
                     fi
                   done
 
-                  # Start on Minimal with the rgo snippet, so a fresh
-                  # appearance.json does not sync defaults over the shared one.
+                  # Theme and typography are bundled in Obsidian Setup.
                   appearance="$vault/.obsidian/appearance.json"
                   if [ ! -f "$appearance" ]; then
-                    echo '{"cssTheme":"Minimal","enabledCssSnippets":["rgo"]}' > "$appearance"
+                    echo '{"cssTheme":"","enabledCssSnippets":[]}' > "$appearance"
                   fi
 
                   data="$pluginDir/data.json"
