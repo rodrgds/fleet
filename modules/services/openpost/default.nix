@@ -192,6 +192,12 @@ let
   ]
   ++ lib.optionals isCloud [
     {
+      name = "owner-posthog-secret";
+      env = "OPENPOST_OWNER_POSTHOG_SECRET_FILE";
+      target = "/run/secrets/openpost_owner_posthog_secret";
+      value = config.sops.placeholder.openpost_owner_posthog_secret;
+    }
+    {
       name = "founder-discord-bot-token";
       env = "OPENPOST_FOUNDER_DISCORD_BOT_TOKEN_FILE";
       target = "/run/secrets/openpost_founder_discord_bot_token";
@@ -450,6 +456,7 @@ in
         "openpost_fal_api_key"
       ]
       ++ lib.optionals isCloud [
+        "openpost_owner_posthog_secret"
         "openpost_founder_discord_bot_token"
         "openpost_zernio_instance_api_key"
         "openpost_zernio_webhook_secret"
