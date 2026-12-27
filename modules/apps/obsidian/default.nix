@@ -45,14 +45,14 @@ let
   # Minimal theme and the rgo snippet are installed once on one device and
   # reach the others through LiveSync's hidden-file sync. rgo-site and the
   # rgo snippet are built from ~/dev/personal-website (bun run
-  # plugin:install), paper-planner from ~/dev/obsidian-paper-planner.
+  # plugin:install), belki-today from ~/dev/obsidian-belki-tasks.
   # LiveSync itself stays out: its data.json holds this device's settings.
   # The Android phone is not managed by Nix: after changing what is shared,
   # also merge liveSyncManaged into its LiveSync data.json (vault at
   # Documents/2ndbrain), with Obsidian stopped, or it keeps the old patterns.
   sharedPlugins = [
     "rgo-site"
-    "paper-planner"
+    "belki-today"
     "obsidian-minimal-settings"
     "sectioned-sidebar"
     "enchanted-animations"
@@ -204,6 +204,11 @@ in
                   # The shared plugins arrive through LiveSync; Obsidian loads
                   # them at its next start once their files are there. Listing
                   # them all keeps a new device's file equal to the shared one.
+                  # Both planners handle .planner shortcuts. Keep the old plugin
+                  # and its data on disk, but never activate both together.
+                  if "$jq" -e 'index("paper-planner") != null' "$plugins" >/dev/null; then
+                    "$jq" 'map(select(. != "paper-planner"))' "$plugins" > "$plugins.tmp" && mv "$plugins.tmp" "$plugins"
+                  fi
                   for id in obsidian-livesync ${lib.concatStringsSep " " sharedPlugins}; do
                     if ! "$jq" -e --arg id "$id" 'any(.[]; . == $id)' "$plugins" >/dev/null; then
                       "$jq" --arg id "$id" '. + [$id]' "$plugins" > "$plugins.tmp" && mv "$plugins.tmp" "$plugins"
