@@ -190,12 +190,20 @@ let
       value = config.sops.placeholder.openpost_fal_api_key;
     }
   ]
-  ++ lib.optional isCloud {
-    name = "zernio-instance-api-key";
-    env = "OPENPOST_ZERNIO_INSTANCE_API_KEY_FILE";
-    target = "/run/secrets/openpost_zernio_instance_api_key";
-    value = config.sops.placeholder.openpost_zernio_instance_api_key;
-  };
+  ++ lib.optionals isCloud [
+    {
+      name = "zernio-instance-api-key";
+      env = "OPENPOST_ZERNIO_INSTANCE_API_KEY_FILE";
+      target = "/run/secrets/openpost_zernio_instance_api_key";
+      value = config.sops.placeholder.openpost_zernio_instance_api_key;
+    }
+    {
+      name = "zernio-webhook-secret";
+      env = "OPENPOST_ZERNIO_WEBHOOK_SECRET_FILE";
+      target = "/run/secrets/openpost_zernio_webhook_secret";
+      value = config.sops.placeholder.openpost_zernio_webhook_secret;
+    }
+  ];
 
   openpostFileSecretEnvironment = lib.listToAttrs (
     map (secret: lib.nameValuePair secret.env secret.target) openpostFileSecrets
@@ -437,6 +445,7 @@ in
       ]
       ++ lib.optionals isCloud [
         "openpost_zernio_instance_api_key"
+        "openpost_zernio_webhook_secret"
         "openpost_postgres_password"
         "openpost_postgres_admin_password"
         "openpost_s3_endpoint"
