@@ -130,6 +130,9 @@ in
       OPENPOST_UPLOAD_URL = "https://upload.openpo.st";
       # Applied only after both web and worker run the review-aware release.
       OPENPOST_CLIENT_REVIEWS_ENABLED = "true";
+      # Private #founder-chat in OpenPost. Only Rodrigo's replies are imported.
+      OPENPOST_FOUNDER_DISCORD_CHANNEL_ID = "1586689119415836685";
+      OPENPOST_FOUNDER_DISCORD_USER_ID = "395243036788916255";
       OPENPOST_FEEDBACK_ENABLED = "true";
       OPENPOST_FEEDBACK_RECIPIENT = "OpenPost team";
       OPENPOST_DIAGNOSTICS_INGEST_ENABLED = "true";

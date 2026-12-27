@@ -192,6 +192,12 @@ let
   ]
   ++ lib.optionals isCloud [
     {
+      name = "founder-discord-bot-token";
+      env = "OPENPOST_FOUNDER_DISCORD_BOT_TOKEN_FILE";
+      target = "/run/secrets/openpost_founder_discord_bot_token";
+      value = config.sops.placeholder.openpost_founder_discord_bot_token;
+    }
+    {
       name = "zernio-instance-api-key";
       env = "OPENPOST_ZERNIO_INSTANCE_API_KEY_FILE";
       target = "/run/secrets/openpost_zernio_instance_api_key";
@@ -444,6 +450,7 @@ in
         "openpost_fal_api_key"
       ]
       ++ lib.optionals isCloud [
+        "openpost_founder_discord_bot_token"
         "openpost_zernio_instance_api_key"
         "openpost_zernio_webhook_secret"
         "openpost_postgres_password"
