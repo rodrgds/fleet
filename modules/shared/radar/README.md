@@ -61,7 +61,7 @@ review).
 | `nas.volume` | warning at ≥ 85 %, critical at ≥ 92 % | `/volume1` usage | host facts |
 | `nas.rootfs` | warning at ≥ 80 %, critical at ≥ 90 % | DSM system partition `/` (a full rootfs breaks DSM updates and Docker) | host facts |
 | `nas.cpu` | warning (6 polls) | 15-minute load per core > 2 | host facts |
-| `nas.memory` / `nas.swap` | warning | < 10 % RAM available (3 polls) / swap > 2 GB | host facts |
+| `nas.memory` / `nas.swap` | warning | < 10 % RAM available (3 polls) / ≥ 80 % of disk swap used, excluding zram (about 1.6 GiB on DSM's 2 GiB partition) | host facts |
 | `vault.couchdb-dump` | warning | newest `secondbrain-*.json.gz` older than 36 h, empty, or missing | host facts |
 | `vault.mirror` | warning | `vault-mirror/vault` more than 15 min behind `vault-agent/vault`, or `mirror.log` shows a recent refusal | host facts |
 | `vault.publish` | warning (3 polls) | the last line of `publisher.log` (written in the last 10 min) shows a blocked run, or a new export has been built but not pushed for > 15 min | host facts |
@@ -133,7 +133,8 @@ Health Connect uploads go to `health_days` through the webhook, not through
 - `rootfs` {`usedPct`, `freeBytes`, `totalBytes`}
 - `disks[]` {`device`, `health`, `reallocated`, `pending`,
   `offlineUncorrectable`, `temperatureC` | `standby`}
-- `smartAvailable`, `load15`, `cores`, `memAvailPct`, `swapUsedBytes`
+- `smartAvailable`, `load15`, `cores`, `memAvailPct`, `swapUsedBytes` (includes zram)
+- `diskSwapUsedBytes`, `diskSwapTotalBytes` from `/proc/swaps`. Without these fields Radar falls back to the original > 2 GiB total swap threshold.
 - `couchdbDump` {`ageHours`, `sizeBytes`}
 - `vaultMirror` {`lagMin`, `refusal`}
 - `vaultPublish` {`pending`, `pushedAgeMin`, `manifestAgeMin`, `blocked`}

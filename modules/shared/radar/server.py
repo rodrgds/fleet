@@ -355,25 +355,30 @@ def evaluate_nas_facts(data: dict[str, Any], now: float, nas_url: str = "") -> l
 
     mem_avail = _num(data.get("memAvailPct"), 100.0)
     swap_used = _num(data.get("swapUsedBytes"))
+    disk_total = _num(data.get("diskSwapTotalBytes"), -1)
+    disk_used = _num(data.get("diskSwapUsedBytes"), -1)
+    # Keep the legacy threshold while upgrading collectors or if /proc/swaps failed.
+    disk_known = disk_total >= 0 and disk_used >= 0
+    swap_high = (disk_total > 0 and disk_used >= 0.8 * disk_total) if disk_known else swap_used > 2 * GIB
     if mem_avail < 10.0:
         alerts.append(
             Alert(
                 id="nas.memory",
                 severity="warning",
                 title=f"NAS memory low ({mem_avail:.0f}% free)",
-                detail=f"swap {swap_used / GIB:.1f} GB",
+                detail=f"total swap {swap_used / GIB:.1f} GiB",
                 url=nas_url,
                 category="nas",
                 confirm_polls=3,
             )
         )
-    elif swap_used > 2.0 * GIB:
+    elif swap_high:
         alerts.append(
             Alert(
                 id="nas.swap",
                 severity="warning",
-                title=f"NAS swap high ({swap_used / GIB:.1f} GB)",
-                detail="check container memory",
+                title=f"NAS disk swap high ({disk_used / disk_total:.0%})" if disk_known else f"NAS swap high ({swap_used / GIB:.1f} GiB)",
+                detail=f"{disk_used / GIB:.1f} of {disk_total / GIB:.1f} GiB on disk" if disk_known else "includes compressed RAM",
                 url=nas_url,
                 category="nas",
             )

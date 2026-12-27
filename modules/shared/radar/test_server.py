@@ -75,6 +75,20 @@ class NasFactsTests(unittest.TestCase):
     def test_healthy_nas_is_silent(self) -> None:
         self.assertEqual(server.evaluate_nas_facts(HEALTHY_NAS, NOW), [])
 
+    def test_compressed_ram_is_not_disk_swap_pressure(self) -> None:
+        data = dict(HEALTHY_NAS, swapUsedBytes=3.2 * server.GIB,
+                    diskSwapUsedBytes=2068 * 1024, diskSwapTotalBytes=2097084 * 1024)
+        self.assertEqual(server.evaluate_nas_facts(data, NOW), [])
+        data["memAvailPct"] = 8
+        self.assertEqual(ids(server.evaluate_nas_facts(data, NOW)), {"nas.memory": "warning"})
+
+    def test_disk_swap_warning_tracks_capacity(self) -> None:
+        for pct, expected in ((79, {}), (80, {"nas.swap": "warning"})):
+            used = 16000 * pct * 1024
+            data = dict(HEALTHY_NAS, swapUsedBytes=used, diskSwapUsedBytes=used,
+                        diskSwapTotalBytes=1600000 * 1024)
+            self.assertEqual(ids(server.evaluate_nas_facts(data, NOW)), expected, pct)
+
     def test_volume_swap_dump_and_hermes(self) -> None:
         data = dict(HEALTHY_NAS)
         data.update(
@@ -722,6 +736,12 @@ class HostFactsScriptTests(unittest.TestCase):
             (proc / "meminfo").write_text(
                 "MemTotal: 10000000 kB\nMemAvailable: 2500000 kB\nSwapTotal: 4000000 kB\nSwapFree: 3000000 kB\n"
             )
+            (proc / "swaps").write_text(
+                "Filename Type Size Used Priority\n"
+                "/dev/md1 partition 2000000 2000 -1\n"
+                "/dev/zram0 partition 1000000 499000 1\n"
+                "/dev/zram1 partition 1000000 499000 1\n"
+            )
             (proc / "mdstat").write_text("md2 : active raid1 sata1p5[0]\n      [1/1] [U]\n")
             dev = root / "dev"
             dev.mkdir()
@@ -775,6 +795,8 @@ class HostFactsScriptTests(unittest.TestCase):
         self.assertEqual(facts["load15"], 1.25)
         self.assertEqual(facts["memAvailPct"], 25.0)
         self.assertEqual(facts["swapUsedBytes"], 1000000 * 1024)
+        self.assertEqual(facts["diskSwapUsedBytes"], 2000 * 1024)
+        self.assertEqual(facts["diskSwapTotalBytes"], 2000000 * 1024)
         self.assertFalse(facts["volume1"]["degraded"])
         self.assertIn("usedPct", facts["rootfs"])
         self.assertEqual(

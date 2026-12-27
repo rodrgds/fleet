@@ -162,6 +162,21 @@ def _memory():
     payload["swapUsedBytes"] = max(0, mem.get("SwapTotal", 0) - mem.get("SwapFree", 0))
 
 
+@section("disk-swap")
+def _disk_swap():
+    # DSM counts the logical size of compressed RAM in /proc/meminfo too.
+    total = used = 0
+    with open(os.path.join(PROC, "swaps"), "r") as f:
+        next(f)  # Filename Type Size Used Priority
+        for line in f:
+            device, _, size, allocated, _ = line.split()
+            if not re.fullmatch(r"/dev/zram\d+", device):
+                total += int(size)
+                used += int(allocated)
+    payload["diskSwapTotalBytes"] = total * 1024
+    payload["diskSwapUsedBytes"] = used * 1024
+
+
 ATTR_IDS = {
     "5": "reallocated", "Reallocated_Sector_Ct": "reallocated",
     "197": "pending", "Current_Pending_Sector": "pending",
