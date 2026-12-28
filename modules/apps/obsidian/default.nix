@@ -42,7 +42,7 @@ let
   remoteId = "rgo-nas-couchdb";
 
   # Obsidian Setup keeps the task plugin ID so existing shortcuts and
-  # Android's hidden-file allowlist work. Sync itself stays device-local.
+  # Android's hidden-file allowlist work. Sync credentials stay device-local.
   sharedPlugins = [ "belki-today" ];
   retiredPlugins = [
     "paper-planner"
@@ -193,21 +193,32 @@ in
                   if [ ! -f "$plugins" ] || ! "$jq" -e 'type == "array"' "$plugins" >/dev/null 2>&1; then
                     echo '[]' > "$plugins"
                   fi
-                  # The shared plugins arrive through LiveSync; Obsidian loads
-                  # them at its next start once their files are there. Listing
-                  # them all keeps a new device's file equal to the shared one.
-                  # Leave retired files and settings on disk for recovery.
-                  "$jq" '. - ${builtins.toJSON retiredPlugins}' "$plugins" > "$plugins.tmp"
-                  if ! ${pkgs.diffutils}/bin/cmp -s "$plugins.tmp" "$plugins"; then
+                  # Bootstrap with standalone LiveSync until Setup can take
+                  # over. Keep its files and device credentials for recovery.
+                  setup="$vault/.obsidian/plugins/belki-today"
+                  data="$pluginDir/data.json"
+                  bundled=false
+                  if [ -f "$setup/main.js" ] \
+                    && ${pkgs.gnugrep}/bin/grep -Fq 'function __setupRequireLiveSync(' "$setup/main.js" \
+                    && "$jq" -e '.modules.sync.enabled == true' "$setup/data.json" >/dev/null 2>&1 \
+                    && "$jq" -e '.isConfigured == true' "$data" >/dev/null 2>&1; then
+                    bundled=true
+                  fi
+
+                  # Preserve plugin order and avoid syncing whitespace changes.
+                  "$jq" --argjson bundled "$bundled" '
+                    . as $original
+                    | . - ${builtins.toJSON retiredPlugins}
+                    | if $bundled then . - ["obsidian-livesync"]
+                      else . + (["obsidian-livesync"] - .) end
+                    | . + (${builtins.toJSON sharedPlugins} - .)
+                    | select(. != $original)
+                  ' "$plugins" > "$plugins.tmp"
+                  if [ -s "$plugins.tmp" ]; then
                     mv "$plugins.tmp" "$plugins"
                   else
                     rm -f "$plugins.tmp"
                   fi
-                  for id in obsidian-livesync ${lib.concatStringsSep " " sharedPlugins}; do
-                    if ! "$jq" -e --arg id "$id" 'any(.[]; . == $id)' "$plugins" >/dev/null; then
-                      "$jq" --arg id "$id" '. + [$id]' "$plugins" > "$plugins.tmp" && mv "$plugins.tmp" "$plugins"
-                    fi
-                  done
 
                   # Theme and typography are bundled in Obsidian Setup.
                   appearance="$vault/.obsidian/appearance.json"
@@ -215,7 +226,6 @@ in
                     echo '{"cssTheme":"","enabledCssSnippets":[]}' > "$appearance"
                   fi
 
-                  data="$pluginDir/data.json"
                   if [ -f "$data" ]; then
                     if (
                       umask 077
