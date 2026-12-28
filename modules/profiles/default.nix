@@ -33,6 +33,8 @@ let
     pkgs.devenv
     # Work access to Azure (Ascendia's Zorn VMs and Key Vault); login state stays in ~/.azure.
     pkgs.azure-cli
+    # Work access to AWS; profiles and login state stay in ~/.aws.
+    pkgs.awscli2
   ];
 
   # Baseline CLI tools agents expect on PATH (including non-interactive SSH).
