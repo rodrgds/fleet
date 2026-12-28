@@ -423,6 +423,18 @@
               python3 ${./modules/apps/claude}/test_configure.py
               touch "$out"
             '';
+        git-attribution =
+          nixpkgs.legacyPackages.x86_64-linux.runCommand "check-git-attribution"
+            {
+              nativeBuildInputs = with nixpkgs.legacyPackages.x86_64-linux; [
+                git
+                python3
+              ];
+            }
+            ''
+              python3 ${./modules/apps/git}/test_strip_claude_attribution.py
+              touch "$out"
+            '';
         codex-configuration =
           nixpkgs.legacyPackages.x86_64-linux.runCommand "check-codex-configuration"
             {

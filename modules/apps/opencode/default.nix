@@ -10,7 +10,6 @@ let
   cfg = config.apps.opencode;
   inherit (constants) isDarwin isLinux;
   toolchain = config.apps.javascript-toolchain;
-  nineRouterCatalog = import ../../shared/9router.nix;
   # Pinned and local skills, linked by modules/apps/agents.
   skillsDir = "${constants.homeDir}/.agents/skills";
   opencodeSkills =
@@ -32,6 +31,11 @@ in
         type = lib.types.str;
         default = "http://rgo-nas:20128/v1";
         description = "9Router OpenAI-compatible API base URL.";
+      };
+      defaultCombo = lib.mkOption {
+        type = lib.types.str;
+        default = "cheap";
+        description = "9Router combo OpenCode uses unless another model is picked.";
       };
     };
 
@@ -59,12 +63,12 @@ in
           { config, lib, ... }:
           let
             nineRouterApiKeyPath = config.sops.secrets.nine_router_api_key.path;
-            opencodeGoApiKeyPath = config.sops.secrets.opencode_go_api_key.path;
             exaApiKeyPath = config.sops.secrets.exa_api_key.path;
 
             opencodeConfig = {
               "$schema" = "https://opencode.ai/config.json";
               update = "auto";
+              model = "nine_router/${cfg.nineRouter.defaultCombo}";
               # Native websearch (V2): Exa key comes from EXA_API_KEY,
               # exported from the sops secret in shell init below.
               websearch = {
@@ -80,33 +84,24 @@ in
                     baseURL = cfg.nineRouter.baseURL;
                     apiKey = "{env:NINE_ROUTER_API_KEY}";
                   };
-                  models = builtins.listToAttrs (
-                    map (m: {
-                      name = m.alias;
-                      value = {
-                        name = m.displayName;
-                      };
-                    }) nineRouterCatalog.models
-                  );
-                };
-                opencode = {
-                  package = "@opencode/ai/providers/openai-compatible";
-                  name = "Opencode Zen";
-                  settings = {
-                    baseURL = "https://opencode.ai/zen/v1";
-                    apiKey = "{env:OPENCODE_GO_API_KEY}";
-                  };
-                  # Use the live built-in catalog, not retired preview IDs.
-                };
-                opencode-go = {
-                  package = "@opencode/ai/providers/openai-compatible";
-                  name = "Opencode Go";
-                  settings = {
-                    baseURL = "https://opencode.ai/zen/go/v1";
-                    apiKey = "{env:OPENCODE_GO_API_KEY}";
-                  };
+                  # Models come from opencode.jsonc, which the launcher below
+                  # refreshes. OpenCode's own discovery cannot be limited to
+                  # combos and would list every upstream model.
                 };
               };
+              # Only the 9Router combos, not OpenCode's built-in Zen catalog.
+              policies = [
+                {
+                  action = "provider.use";
+                  effect = "deny";
+                  resource = "*";
+                }
+                {
+                  action = "provider.use";
+                  effect = "allow";
+                  resource = "nine_router";
+                }
+              ];
               # Executor aggregates the integrations (exa, context7, github).
               # Uses OAuth: run `opencode mcp auth executor` once per machine.
               mcp = {
@@ -124,7 +119,6 @@ in
               secrets = {
                 nine_router_api_key = { };
                 exa_api_key = { };
-                opencode_go_api_key = { };
               };
             }
             // lib.optionalAttrs isLinux {
@@ -137,7 +131,44 @@ in
             # that rejects the V2 config when selected by PATH or a shell hash.
             # Keep the profile entry point, but route it to the shared npm owner.
             home.packages = [
+              # Each launch syncs the combos made in the 9Router dashboard
+              # into opencode.jsonc, which OpenCode merges with opencode.json and
+              # reloads live. The last list stays in place when the NAS is away.
               (pkgs.writeShellScriptBin "opencode" ''
+                if [ -z "''${NINE_ROUTER_API_KEY:-}" ] && [ -r "${nineRouterApiKeyPath}" ]; then
+                  export NINE_ROUTER_API_KEY="$(< "${nineRouterApiKeyPath}")"
+                fi
+
+                sync_combos() {
+                  local file=${lib.escapeShellArg "${config.xdg.configHome}/opencode/opencode.jsonc"}
+                  local jq=${lib.getExe pkgs.jq} models old new
+                  [ -n "''${NINE_ROUTER_API_KEY:-}" ] || return 0
+                  models=$(
+                    printf 'header = "Authorization: Bearer %s"\n' "$NINE_ROUTER_API_KEY" \
+                      | ${lib.getExe pkgs.curl} -K - -fsS --connect-timeout 1 --max-time 3 \
+                        ${lib.escapeShellArg "${cfg.nineRouter.baseURL}/models"} \
+                      | "$jq" -ce '[.data[] | select(.owned_by == "combo") | {
+                          key: .id,
+                          value: ({ name: .id } + if .context_length and .max_completion_tokens then
+                            { limit: { context: .context_length, output: .max_completion_tokens } }
+                          else {} end)
+                        }] | from_entries | select(length > 0)'
+                  ) || return 0
+                  # Keep every other setting; leave a file alone when it cannot
+                  # be read or has comments.
+                  old='{}'
+                  if [ -e "$file" ]; then
+                    old=$(< "$file") || return 0
+                  fi
+                  new=$("$jq" --argjson models "$models" \
+                    '.providers.nine_router.models = $models' <<< "$old") || return 0
+                  [ "$new" = "$old" ] && return 0
+                  # The file may hold credentials, so never widen its mode.
+                  (umask 077 && printf '%s\n' "$new" > "$file.tmp.$$") \
+                    && ${pkgs.coreutils}/bin/mv "$file.tmp.$$" "$file"
+                }
+                sync_combos 2>/dev/null
+
                 exec ${lib.escapeShellArg "${toolchain.npm.binDir}/opencode"} "$@"
               '')
             ];
@@ -157,9 +188,6 @@ in
               if [ -z "''${NINE_ROUTER_API_KEY:-}" ] && [ -r "${nineRouterApiKeyPath}" ]; then
                 export NINE_ROUTER_API_KEY="$(tr -d '\n' < "${nineRouterApiKeyPath}")"
               fi
-              if [ -z "''${OPENCODE_GO_API_KEY:-}" ] && [ -r "${opencodeGoApiKeyPath}" ]; then
-                export OPENCODE_GO_API_KEY="$(tr -d '\n' < "${opencodeGoApiKeyPath}")"
-              fi
               if [ -z "''${EXA_API_KEY:-}" ] && [ -r "${exaApiKeyPath}" ]; then
                 export EXA_API_KEY="$(tr -d '\n' < "${exaApiKeyPath}")"
               fi
@@ -168,9 +196,6 @@ in
             programs.zsh.envExtra = lib.mkAfter ''
               if [ -z "''${NINE_ROUTER_API_KEY:-}" ] && [ -r "${nineRouterApiKeyPath}" ]; then
                 export NINE_ROUTER_API_KEY="$(tr -d '\n' < "${nineRouterApiKeyPath}")"
-              fi
-              if [ -z "''${OPENCODE_GO_API_KEY:-}" ] && [ -r "${opencodeGoApiKeyPath}" ]; then
-                export OPENCODE_GO_API_KEY="$(tr -d '\n' < "${opencodeGoApiKeyPath}")"
               fi
               if [ -z "''${EXA_API_KEY:-}" ] && [ -r "${exaApiKeyPath}" ]; then
                 export EXA_API_KEY="$(tr -d '\n' < "${exaApiKeyPath}")"

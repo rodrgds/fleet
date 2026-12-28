@@ -15,6 +15,11 @@ let
     homeDir
     sshPublicKeys
     ;
+  stripClaudeAttribution = pkgs.writeShellApplication {
+    name = "strip-claude-attribution";
+    runtimeInputs = [ pkgs.gnused ];
+    text = builtins.readFile ./strip-claude-attribution.sh;
+  };
 in
 {
   options.apps.git = {
@@ -42,6 +47,16 @@ in
             push.autoSetupRemote = true;
 
             gpg.ssh.allowedSignersFile = "${homeDir}/.config/git/allowed_signers";
+
+            # Runs besides each repository's own hooks. prepare-commit-msg also
+            # covers `git commit --no-verify`, commit-msg covers edited messages.
+            hook.strip-claude-attribution = {
+              event = [
+                "prepare-commit-msg"
+                "commit-msg"
+              ];
+              command = "${stripClaudeAttribution}/bin/strip-claude-attribution";
+            };
 
             # macOS-specific: use osxkeychain for credential storage
             credential.helper = lib.mkIf isDarwin "osxkeychain";

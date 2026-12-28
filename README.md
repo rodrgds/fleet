@@ -57,6 +57,7 @@ rgo-doctor rgo-desktop rgo-laptop rgo-vps  # check the whole fleet over Tailscal
 
 rgo-mode on                 # rgo-desktop: instant Agent Mode (lock, monitors off, stay awake, pause desk daemons)
 rgo-mode off                # rgo-desktop: resume desktop daemons and wake displays (also automatic on unlock)
+rgo-mode auto               # what idle runs after 8 min: Agent Mode, or a plain lock during a game, call or recording
 ```
 
 `rebuild` refuses to run while plaintext secrets exist and never pushes.
