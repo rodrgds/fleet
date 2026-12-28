@@ -55,6 +55,9 @@ let
       ]
       (builtins.readFile ./hyprland.lua);
 
+  # The Lua config makes Hyprland reject the classic `dispatch dpms off` form.
+  displays = state: "hyprctl dispatch 'hl.dsp.dpms({ action = \"${state}\" })'";
+
   hyprlandCondition = "${pkgs.systemd}/lib/systemd/systemd-xdg-autostart-condition 'Hyprland' ''";
   sddmTheme = pkgs.sddm-astronaut.override {
     embeddedTheme = "black_hole";
@@ -107,6 +110,11 @@ in
 {
   options.apps.hyprland = {
     enable = lib.mkEnableOption "Enable Hyprland and its Wayland session services";
+    idleCommand = lib.mkOption {
+      type = lib.types.str;
+      default = "loginctl lock-session";
+      description = "Command run after 8 idle minutes. It must lock the session.";
+    };
   };
 }
 // lib.optionalAttrs isLinux {
@@ -299,20 +307,27 @@ in
             systemdTarget = "graphical-session.target";
             settings = {
               general = {
-                after_sleep_cmd = "hyprctl dispatch dpms on";
+                after_sleep_cmd = displays "on";
                 before_sleep_cmd = "loginctl lock-session";
                 ignore_dbus_inhibit = false;
                 lock_cmd = "pidof hyprlock || hyprlock";
               };
               listener = [
                 {
+                  # Re-blank a lock screen that a mouse bump lit up. Caffeine
+                  # must not keep a locked screen on.
+                  timeout = 60;
+                  on-timeout = "pidof hyprlock && ${displays "off"}";
+                  ignore_inhibit = true;
+                }
+                {
                   timeout = 480;
-                  on-timeout = "loginctl lock-session";
+                  on-timeout = cfg.idleCommand;
                 }
                 {
                   timeout = 600;
-                  on-timeout = "hyprctl dispatch dpms off";
-                  on-resume = "hyprctl dispatch dpms on";
+                  on-timeout = displays "off";
+                  on-resume = displays "on";
                 }
               ];
             };

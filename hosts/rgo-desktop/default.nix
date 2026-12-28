@@ -8,9 +8,9 @@
 }:
 let
   # Instant away/agent mode: keeps the desktop session, T3 Code, Brave, and
-  # terminals running while locking the screen, turning both monitors off
-  # (dropping RTX 2070 idle draw), inhibiting sleep/suspend, and pausing
-  # desk-only daemons until unlock.
+  # terminals running while locking the screen, turning both monitors off,
+  # inhibiting sleep/suspend, and pausing desk-only daemons until unlock.
+  # hypridle runs `rgo-mode auto` when the desk goes idle.
   rgoMode = pkgs.writeShellApplication {
     name = "rgo-mode";
     runtimeInputs = [
@@ -18,7 +18,9 @@ let
       pkgs.findutils
       pkgs.hyprland
       pkgs.hyprlock
+      pkgs.jq
       pkgs.libnotify
+      pkgs.pipewire
       pkgs.procps
       pkgs.systemd
       pkgs.util-linux
@@ -28,7 +30,7 @@ let
 
       runtime_dir="''${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
       state_dir="$runtime_dir/rgo-agent-mode"
-      inhibit_file="$state_dir/inhibit.pid"
+      agent_unit=rgo-agent-mode.service
       paused_file="$state_dir/paused-units"
       lock_file="$runtime_dir/rgo-agent-mode.lock"
 
@@ -60,17 +62,34 @@ let
         fi
       }
 
-      inhibit_pid() {
-        local pid
-        pid=$(head -n 1 "$inhibit_file" 2>/dev/null) || return 1
-        [[ ''${pid:-} =~ ^[0-9]+$ ]] || return 1
-        kill -0 "$pid" 2>/dev/null || return 1
-        [[ "$(basename "$(ps -p "$pid" -o comm= 2>/dev/null)")" == "systemd-inhibit" ]] || return 1
-        printf '%s' "$pid"
+      is_active() {
+        systemctl --user is-active --quiet "$agent_unit"
       }
 
-      is_active() {
-        inhibit_pid >/dev/null 2>&1
+      display() {
+        local out
+        out=$(hyprctl dispatch "hl.dsp.dpms({ action = \"$1\" })" 2>&1) || true
+        [ "$out" = ok ] || echo "turning displays $1 failed: $out" >&2
+      }
+
+      # Games, calls, recordings and screen shares must keep the desk daemons
+      # (EasyEffects in particular). Hex and EasyEffects always hold the mic.
+      is_busy() {
+        ensure_hypr_env
+        local games
+        games=$(busctl --user --auto-start=no get-property com.feralinteractive.GameMode \
+          /com/feralinteractive/GameMode com.feralinteractive.GameMode ClientCount 2>/dev/null \
+          | cut -d' ' -f2 || true)
+        [ "''${games:-0}" -gt 0 ] && return 0
+
+        hyprctl clients -j | jq -e 'any(.[]; .contentType == "game"
+          or (.class | test("^(cs2|steam_app_.*|fortnite.*|gamescope|minecraft.*|lunar.*)$"; "i")))' \
+          >/dev/null && return 0
+
+        pw-dump | jq -e 'any(.[]; .type == "PipeWire:Interface:Node"
+          and .info.state == "running"
+          and (.info.props["media.class"] // "" | test("^Stream/Input/(Audio|Video)$"))
+          and (.info.props["node.name"] // "" | test("^(hex$|ee_|easyeffects)") | not))' >/dev/null
       }
 
       enter_agent_mode() {
@@ -80,17 +99,19 @@ let
         ensure_hypr_env
         mkdir -p "$state_dir"
 
-        # Block system sleep/suspend while allowing hypridle to re-blank monitors
-        # if a mouse bump wakes the lock screen while nobody is at the desk.
-        systemd-inhibit --what=sleep --who="rgo-agent-mode" \
+        # Lock and turn monitors off, then restore when hyprlock exits. Its own
+        # unit keeps the lock alive when a rebuild restarts hypridle or
+        # Quickshell. Only sleep is inhibited, so hypridle can still re-blank
+        # monitors after a mouse bump.
+        systemd-run --user --quiet --collect --unit="$agent_unit" -- \
+          systemd-inhibit --what=sleep --who="rgo-agent-mode" \
           --why="Remote coding agent mode" --mode=block \
-          sleep infinity </dev/null >/dev/null 2>&1 9>&- &
-        printf '%s\n' "$!" > "$inhibit_file"
+          "$0" _watch
 
         # Pause desk-only daemons that were actually active so we restore the
         # exact same set when returning.
         : > "$paused_file"
-        local to_stop=()
+        local unit to_stop=()
         for unit in "''${desk_units[@]}"; do
           if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
             printf '%s\n' "$unit" >> "$paused_file"
@@ -100,38 +121,39 @@ let
         if [ "''${#to_stop[@]}" -gt 0 ]; then
           systemctl --user stop --no-block "''${to_stop[@]}" 2>/dev/null || true
         fi
-
-        # Lock and turn monitors off, then automatically restore when hyprlock exits.
-        nohup "$0" _watch </dev/null >/dev/null 2>&1 9>&- &
       }
 
       watch_lock() {
         ensure_hypr_env
+        local failed=0
         if ! pgrep -x hyprlock >/dev/null 2>&1; then
-          (sleep 1 && hyprctl dispatch dpms off >/dev/null 2>&1 || true) &
-          hyprlock >/dev/null 2>&1 || true
+          (sleep 1 && display off) &
+          hyprlock || failed=1
         else
-          hyprctl dispatch dpms off >/dev/null 2>&1 || true
+          display off
           while pgrep -x hyprlock >/dev/null 2>&1; do
             sleep 1
           done
         fi
-        "$0" off >/dev/null 2>&1 || true
+        # `off` holds the lock while it waits for this unit, and has already
+        # cleared the state.
+        if [ -d "$state_dir" ]; then
+          "$0" off >/dev/null || true
+          # Never leave an idle desk unlocked. This comes after `off`, which
+          # would unlock it again.
+          if [ "$failed" -eq 1 ]; then
+            echo "hyprlock failed; locking through hypridle instead" >&2
+            loginctl lock-session
+          fi
+        fi
       }
 
       leave_agent_mode() {
         ensure_hypr_env
         local was_active=0
-        local pid
-        if pid=$(inhibit_pid); then
-          was_active=1
-          pkill -P "$pid" 2>/dev/null || true
-          kill "$pid" 2>/dev/null || true
-        fi
-
         if [ -f "$paused_file" ]; then
           was_active=1
-          local to_start=()
+          local unit to_start=()
           while IFS= read -r unit; do
             [ -n "$unit" ] && to_start+=("$unit")
           done < "$paused_file"
@@ -141,9 +163,14 @@ let
         fi
 
         rm -rf "$state_dir"
-        hyprctl dispatch dpms on >/dev/null 2>&1 || true
+        display on
         if pgrep -x hyprlock >/dev/null 2>&1; then
           pkill -USR1 -x hyprlock 2>/dev/null || true
+          # Let the watcher finish, so an immediate `on` can start a new one.
+          for _ in {1..30}; do
+            is_active || break
+            sleep 0.1
+          done
         fi
 
         if [ "$was_active" -eq 1 ] && command -v notify-send >/dev/null 2>&1; then
@@ -166,6 +193,15 @@ let
             enter_agent_mode
           ) 9>"$lock_file"
           echo "on"
+          ;;
+        auto)
+          if is_busy; then
+            loginctl lock-session
+            echo "locked"
+          else
+            # Idle must always end in a locked session.
+            "$0" on || loginctl lock-session
+          fi
           ;;
         off|desktop)
           (
@@ -190,7 +226,7 @@ let
           watch_lock
           ;;
         *)
-          echo "usage: rgo-mode [status|on|off|toggle]" >&2
+          echo "usage: rgo-mode [status|on|off|toggle|auto]" >&2
           exit 2
           ;;
       esac
@@ -373,7 +409,10 @@ in
   apps.cursor.enable = false;
   apps.arduino.enable = false;
 
-  apps.hyprland.enable = true;
+  apps.hyprland = {
+    enable = true;
+    idleCommand = "${lib.getExe rgoMode} auto";
+  };
   # T3 Code is the main interface; it opens with the session.
   apps.t3-code.autostart = true;
   apps.quickshell = {
