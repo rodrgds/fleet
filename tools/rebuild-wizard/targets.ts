@@ -5,7 +5,7 @@ import type { Action, PlatformKind, Target } from "./types";
 
 export const USAGE = `Usage:
   rebuild                 rebuild this machine (no-op when nothing changed)
-  rebuild update          update flake inputs and the 9Router catalog, rebuild,
+  rebuild update          update flake inputs, rebuild,
                           then refresh npm CLIs, skills and Homebrew in the background
   rebuild vps             deploy rgo-vps with deploy-rs (automatic rollback)
   rebuild secrets [name]  edit secrets/<name>.yaml with sops (default: secrets)

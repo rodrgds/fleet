@@ -2,7 +2,7 @@
 // Applies this repo to the current machine; see USAGE in targets.ts.
 import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { CURRENT_SYSTEM, HOME, REPO_DIR, STATE_DIR } from "./config";
+import { CURRENT_SYSTEM, REPO_DIR, STATE_DIR } from "./config";
 import { runCapture, runInteractive } from "./command";
 import {
   assertNoPlainSecrets,
@@ -96,52 +96,6 @@ async function rebuildLocal(target: Target, currentHost: string): Promise<void> 
   if (health) await run(health, "post-rebuild health");
 }
 
-const NINE_ROUTER_MODELS_URL = "http://rgo-nas:20128/v1/models";
-const COMBOS_FILE = "modules/shared/9router/combos.json";
-
-async function refreshNineRouterCombos(): Promise<void> {
-  const uid = (await runCapture("id", ["-u"], { cwd: "/", check: false })).trim();
-  const apiKey = [
-    Bun.env.XDG_RUNTIME_DIR && join(Bun.env.XDG_RUNTIME_DIR, "secrets/nine_router_api_key"),
-    uid && `/run/user/${uid}/secrets/nine_router_api_key`,
-    HOME && join(HOME, ".config/sops-nix/secrets/nine_router_api_key"),
-  ]
-    .filter((path): path is string => Boolean(path))
-    .map(readOrNull)
-    .find(Boolean);
-  if (!apiKey) {
-    console.log("9Router API key not found; keeping the committed combos.");
-    return;
-  }
-  try {
-    const response = await fetch(NINE_ROUTER_MODELS_URL, {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const body = (await response.json()) as {
-      data?: { id: string; owned_by: string }[];
-    };
-    const combos = (body.data ?? [])
-      .filter((model) => model.owned_by === "combo")
-      .map((model) => ({ alias: model.id, displayName: model.id }))
-      .sort((a, b) => a.alias.localeCompare(b.alias));
-    if (combos.length === 0) {
-      console.log("9Router reports no combos; keeping the committed combos.");
-      return;
-    }
-    writeFileSync(
-      join(REPO_DIR, COMBOS_FILE),
-      `${JSON.stringify({ models: combos }, null, 2)}\n`,
-    );
-    console.log(`9Router combos: ${combos.map((c) => c.alias).join(", ")}.`);
-  } catch (error) {
-    console.log(
-      `9Router fetch failed (${error instanceof Error ? error.message : error}); keeping the committed combos.`,
-    );
-  }
-}
-
 async function startBackgroundUpdates(platform: PlatformKind): Promise<void> {
   const uid = (await runCapture("id", ["-u"], { cwd: "/", check: false })).trim();
   for (const [cmd, args] of backgroundUpdateCommands(platform, uid)) {
@@ -154,7 +108,7 @@ async function startBackgroundUpdates(platform: PlatformKind): Promise<void> {
 
 async function offerUpdateCommit(): Promise<void> {
   const changed = (
-    await runCapture("git", ["status", "--porcelain", "--", "flake.lock", COMBOS_FILE], {
+    await runCapture("git", ["status", "--porcelain", "--", "flake.lock"], {
       check: false,
     })
   )
@@ -198,7 +152,6 @@ async function main(): Promise<void> {
 
     if (action.kind === "update") {
       await run(["nix", ["flake", "update", "--flake", REPO_DIR]], "flake input update");
-      await refreshNineRouterCombos();
     }
 
     if (target.kind === "nixos-remote") {
