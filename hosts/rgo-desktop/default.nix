@@ -349,7 +349,6 @@ in
   apps.hermes-desktop.enable = false;
   apps.fish.enable = false;
   apps.lamp.enable = false;
-  apps.lunarclient.enable = false;
   apps.nushell.enable = false;
   apps.ollama = {
     enable = false;
@@ -408,6 +407,7 @@ in
   apps.epic-games.enable = true;
   apps.gamemode.enable = true;
   apps.cs2.enable = true;
+  apps.lunarclient.enable = true;
   apps.prismlauncher.enable = true;
   apps.wine.enable = true;
   apps.winetricks.enable = true;
