@@ -58,12 +58,18 @@ def main() -> int:
     parser.add_argument("--binary", action="append", help="Entry point to verify; repeatable")
     parser.add_argument("--directory", default=str(Path.cwd()))
     args = parser.parse_args()
+    launcher = Path(f"/etc/profiles/per-user/{getpass.getuser()}/bin/opencode")
+    if not args.binary and launcher.exists():
+        selected = shutil.which("opencode")
+        if not selected or not launcher.samefile(selected):
+            print(f"FAIL PATH selects {selected} instead of the managed 9Router launcher", file=sys.stderr)
+            return 1
     binaries = args.binary or list(
         dict.fromkeys(
             path
             for path in (
                 shutil.which("opencode"),
-                f"/etc/profiles/per-user/{getpass.getuser()}/bin/opencode",
+                str(launcher),
             )
             if path and Path(path).exists()
         )
