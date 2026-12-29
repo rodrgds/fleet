@@ -1,0 +1,59 @@
+# Synology Container Manager project: /volume1/docker/rgo-app
+# Serves rgo-app (https://app.rgo.pt, tailnet only) on 127.0.0.1:8787, for the
+# DSM nginx site in nginx.conf. `livesync` keeps ./vault in sync with CouchDB in
+# both directions as the rgo-app user, which may delete: renaming or trashing a
+# note is a delete. That is why it never shares a folder or a login with
+# vault-agent, whose refused deletes stop replication for good. See README.md.
+name: rgo-app
+
+x-hardening: &hardening
+  restart: unless-stopped
+  user: "${VAULT_SYNC_UID:?set in .env}:${VAULT_SYNC_GID:?set in .env}"
+  network_mode: host
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  livesync:
+    <<: *hardening
+    # Same image as vault-agent and the workstations' plugin; update together.
+    image: ghcr.io/vrtmrz/livesync-cli:1.0.54-cli@sha256:8f4f4530abfea55690d59e6a558c5149a08d449b0bbde36431fa33cc4408af76
+    command: ["--settings", "/config/settings.json", "--vault", "/vault", "daemon"]
+    environment:
+      HOME: /data
+      LIVESYNC_DB_PATH: /data
+    volumes:
+      - ./db:/data
+      - ./vault:/vault
+      # Holds the rgo-app CouchDB password; never committed.
+      - ./secrets/settings.json:/config/settings.json:ro
+    mem_limit: 1g
+    pids_limit: 256
+
+  app:
+    <<: *hardening
+    # Built and tagged by deploy.sh. `previous` is the version before it.
+    image: rgo-app:current
+    pull_policy: never
+    environment:
+      RGO_VAULT: /vault
+      RGO_BIND: 127.0.0.1
+      RGO_PORT: "8787"
+      RGO_ORIGIN: https://app.rgo.pt
+      # The website's draft renderer on rgo-vps (tailnet). By address, since the
+      # image has no resolver. It renders a draft and publishes nothing.
+      RGO_PREVIEW: http://100.69.139.47:4322/_preview
+    volumes:
+      - ./vault:/vault
+    mem_limit: 256m
+    pids_limit: 64
