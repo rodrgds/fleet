@@ -168,7 +168,9 @@ routeClass("web-brave", "brave", 2)
 
 routeClass("files-thunar", "thunar", 3)
 routeClass("personal-obsidian", "obsidian", 4)
--- The web app. Its class is "brave-" and an ID, so go by the title.
+-- Opened at login by address, or from the launcher as an installed app, whose
+-- class is only "brave-" and an ID.
+routeClass("personal-rgo-app-login", "brave-app[.]rgo[.]pt", 4)
 hl.window_rule({
   name = "personal-rgo-app",
   match = { title = "(?i)rgo-app( - .*)?" },

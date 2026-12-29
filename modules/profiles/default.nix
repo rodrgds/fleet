@@ -82,6 +82,7 @@ in
       apps.vicinae.enable = lib.mkDefault true;
       apps.android-device.enable = lib.mkDefault true;
       apps.apod-wallpaper.enable = lib.mkDefault true;
+      apps.rgo-app.enable = lib.mkDefault true;
 
       # Brave installs these as standalone apps (PWAs) on every workstation.
       apps.brave.webApps = {

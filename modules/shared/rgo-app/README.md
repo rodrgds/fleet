@@ -1,7 +1,9 @@
 # rgo-app on the NAS (app.rgo.pt)
 
 The web version of rgo-app, for the phone and any other browser on the tailnet.
-It replaced Ignis at obsidian.rgo.pt. The app's own documentation is in its
+The Mac app syncs its vault with this copy while it is open (`"sync"` in its
+`config.json`). `modules/apps/rgo-app` opens the app at login on both
+workstations. It replaced Ignis at obsidian.rgo.pt. The app's own documentation is in its
 repository (`web/README.md`).
 
 ```text
