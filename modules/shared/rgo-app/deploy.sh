@@ -23,7 +23,8 @@ else
     cp "$app/build/web/server-linux-amd64" "$context/rgo"
     cp -R "$app/build/web/static" "$context/static"
     chmod -R a+rX "$context"
-    COPYFILE_DISABLE=1 tar -C "$context" -cf - . | remote "$docker build -q -t rgo-app:$rev -"
+    # macOS adds pax headers that the NAS's Docker mistakes for a Dockerfile.
+    COPYFILE_DISABLE=1 tar --format ustar -C "$context" -cf - . | remote "$docker build -q -t rgo-app:$rev -"
     remote "$docker tag rgo-app:current rgo-app:previous 2>/dev/null || true
         $docker tag rgo-app:$rev rgo-app:current && $restart"
 fi

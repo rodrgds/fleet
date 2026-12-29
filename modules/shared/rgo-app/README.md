@@ -88,7 +88,12 @@ phones pick up a new version when every window of the app has been closed.
    reach another device, and
    `docker logs --since 10m rgo-app-livesync-1` must not say `Replication denied`.
 
+A change takes 20 to 35 seconds to reach another device: LiveSync syncs every
+write to a disk that needs about 0.3 s each time. The app itself saves at once.
+
 ## Ignis
+
+Retired on 29 December 2026.
 
 `install.sh retire-ignis` stops obsidian.rgo.pt. The Compose file, its data in
 `/volume1/docker/ignis` and its Docker volumes stay, and the nginx site moves to
