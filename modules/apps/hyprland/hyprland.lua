@@ -168,6 +168,12 @@ routeClass("web-brave", "brave", 2)
 
 routeClass("files-thunar", "thunar", 3)
 routeClass("personal-obsidian", "obsidian", 4)
+-- The web app. Its class is "brave-" and an ID, so go by the title.
+hl.window_rule({
+  name = "personal-rgo-app",
+  match = { title = "(?i)rgo-app( - .*)?" },
+  workspace = "4 silent",
+})
 
 routeClass("chat-telegram", "(TelegramDesktop|org[.]telegram[.]desktop)", 5)
 routeClass("chat-teamspeak", "TeamSpeak", 5)

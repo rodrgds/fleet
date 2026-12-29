@@ -44,7 +44,7 @@ web/server/build linux && web/build
 ```
 
 It needs no root. `deploy.sh --rollback` returns to the version before. Open
-phones pick up a new version when every window of the app has been closed.
+windows move to a new version by themselves once nobody is using them.
 
 ## Installation
 

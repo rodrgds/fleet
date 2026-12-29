@@ -88,7 +88,9 @@ in
         "YouTube Music" = "https://music.youtube.com/";
         PinePods = "http://rgo-nas:8040/home";
         OpenPost = "https://app.openpo.st/";
-      };
+      }
+      # The Mac has the native app.
+      // lib.optionalAttrs (!isDarwin) { "rgo-app" = "https://app.rgo.pt/"; };
 
       environment.systemPackages = personalWorkstationPackages;
     })
