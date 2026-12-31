@@ -73,9 +73,8 @@ site)
     fi
     ;;
 tailnet)
-    # Tailscale falls back to userspace mode when it starts before this unit
-    # (docs/nas-performance-2026-11-22.md), as it did on 26 November. The restart
-    # drops SSH over the tailnet for a few seconds, so it runs detached.
+    # Tailscale falls back to userspace mode when it starts before this unit.
+    # The restart drops SSH over the tailnet for a few seconds, so it runs detached.
     systemctl start --no-block tailscale-tun.service
     ;;
 retire-ignis)

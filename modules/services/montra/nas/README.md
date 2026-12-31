@@ -52,5 +52,4 @@ rollout decision rather than an assumed existing background service.
 
 Run `python3 modules/services/montra/nas/test_compose.py -v` from the repository
 root to verify default and opt-in service selection using only a temporary
-nonsecret environment fixture and no Docker daemon. NAS administrative
-procedures are in [tools/nas-security](../../../../tools/nas-security/README.md).
+nonsecret environment fixture and no Docker daemon.
